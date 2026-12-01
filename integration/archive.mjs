@@ -10,7 +10,7 @@ export function validateArchive(input){
  const days=list(input.days).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d.date)).map(d=>{
   const row={date:d.date,...numericRecord(d,metricKeys)};
   for(const key of ['trainingStatus','loadStatus'])if(typeof d[key]==='string'&&/^[A-Z_]{1,50}$/.test(d[key]))row[key]=d[key];
-  for(const key of ['sleepStart','sleepEnd','readinessObservedAt','statusObservedAt','loadObservedAt','skinObservedAt'])if(validTime(d[key]))row[key]=new Date(d[key]).toISOString();
+  for(const key of ['observedAt','sleepStart','sleepEnd','readinessObservedAt','statusObservedAt','loadObservedAt','skinObservedAt'])if(validTime(d[key]))row[key]=new Date(d[key]).toISOString();
   if(d.sleepStages&&['deep','light','rem','awake'].every(k=>numeric(d.sleepStages[k])&&d.sleepStages[k]>=0&&d.sleepStages[k]<1440))row.sleepStages=numericRecord(d.sleepStages,['deep','light','rem','awake']);
   row.sleepTimeline=list(d.sleepTimeline).filter(p=>validTime(p.start)&&validTime(p.end)&&p.start<p.end&&['light','deep','rem','awake','unmeasurable'].includes(p.stage)).map(p=>({start:p.start,end:p.end,stage:p.stage}));
   row.sleepScores=numericRecord(d.sleepScores,['quality','duration','recovery','deep','rem','light','restfulness','interruptions']);
@@ -27,7 +27,7 @@ export function validateArchive(input){
 export function mergeArchive(snapshot,input){
  if(!input)return snapshot;
  const archive=validateArchive(input),rows=new Map(snapshot.history.map(r=>[r.date,r]));
- const observed=archive.days.flatMap(d=>[d.sleepEnd,d.readinessObservedAt,d.statusObservedAt,d.loadObservedAt,d.skinObservedAt]).filter(t=>validTime(t)&&t<=snapshot.generatedAt).sort().at(-1);if(observed&&observed>snapshot.dataThrough)snapshot.dataThrough=observed;
+ const observed=archive.days.flatMap(d=>[d.observedAt,d.sleepEnd,d.readinessObservedAt,d.statusObservedAt,d.loadObservedAt,d.skinObservedAt]).filter(t=>validTime(t)&&t<=snapshot.generatedAt).sort().at(-1);if(observed&&observed>snapshot.dataThrough)snapshot.dataThrough=observed;
  for(const day of archive.days){const live=rows.get(day.date)||{date:day.date};const merged={...day,...Object.fromEntries(Object.entries(live).filter(([,v])=>v!==null&&v!==undefined))};for(const k of ['sleepTimeline','sleepScores','readinessFactors','sleepHeartRate','sleepHrv','sleepBreathing','stressSeries'])merged[k]=day[k];rows.set(day.date,merged);}
  snapshot.history=[...rows.values()].sort((a,b)=>a.date.localeCompare(b.date));
  for(const imported of archive.activities){let a=snapshot.activities.find(a=>a.id===imported.id||a.date===imported.date);if(!a){a={...imported,source:'garmin-export',zones:[],splits:[],benefit:'Not provided',endAt:imported.durationSec?new Date(Date.parse(imported.date)+imported.durationSec*1000).toISOString():null};snapshot.activities.push(a);}if(imported.heartRateSamples.length){a.heartRateSamples=imported.heartRateSamples;a.heartRateSource='garmin-fit-export';}a.recordSamples=imported.recordSamples;}
