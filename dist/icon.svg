@@ -1,1 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#262d32"/><path d="M43 17a19 19 0 1 0 2 27" fill="none" stroke="#83a0b8" stroke-width="6" stroke-linecap="round"/><circle cx="47" cy="18" r="4" fill="#6ee847"/><path d="m34 30 12-12v12Z" fill="#3f8edc"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>CIRQA</title>
+  <defs>
+    <linearGradient id="field" x1="0" y1="0" x2=".85" y2="1">
+      <stop stop-color="#233238"/><stop offset=".58" stop-color="#151e22"/><stop offset="1" stop-color="#0c1216"/>
+    </linearGradient>
+    <linearGradient id="lane" x1="0" y1="0" x2=".95" y2="1">
+      <stop stop-color="#a3ffce"/><stop offset=".49" stop-color="#50efad"/><stop offset="1" stop-color="#00cf8f"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#field)" d="M0 0h512v512H0z"/>
+  <g transform="translate(256 256) scale(1.14) rotate(-35) translate(-256 -256)" fill="none" stroke-linecap="butt">
+    <path stroke="url(#lane)" stroke-width="29" d="M354 173h-146a83 83 0 1 0 0 166h96a83 83 0 0 0 83-83"/>
+    <path stroke="#dff7ee" stroke-width="27" d="M379 221H209a35 35 0 0 0 0 70h97a35 35 0 0 0 35-35"/>
+  </g>
+</svg>
