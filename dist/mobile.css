@@ -1,0 +1,66 @@
+:root { --page-top:#263037; --surface:#292e32; --mint:#2ee4b1; --track:#394046; --muted:#aaaeb1; }
+body { background:#0c1012; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
+.app-shell { background:linear-gradient(175deg,var(--page-top),#1b2329 235px,#121719 550px,#101416 85%); min-height:100dvh; }
+.app-header { padding-top:max(14px,env(safe-area-inset-top)); }.top-row { align-items:center; }
+.top-row .profile { color:#271c16;background:linear-gradient(135deg,#e8a177,#f4bf8f);border:0;border-radius:50%;font-size:10px;letter-spacing:.03em; }
+.device-status { color:#d8ddde;background:none; }.device-status .icon { width:22px;height:22px; }
+.date-switch { background:#ffffff0c;border-color:transparent; }.date-label { background:#ffffff0e; }
+.v-brand { text-align:center;letter-spacing:.22em;font-weight:400;font-size:16px;color:#dce1e3;margin:12px 0 14px; }
+.native-home .dials { border:0;box-shadow:none;background:none;padding:1px 0 15px; }
+.native-home .dial { width:clamp(77px,22vw,106px);height:auto;aspect-ratio:1; }
+.native-home .dial-value { font-size:clamp(26px,7.5vw,37px); }.dial .arc { stroke-linecap:round; }
+.native-home .dial-source { display:none; }.native-home .dial-label { font-weight:700;font-size:10px;letter-spacing:.075em;margin-top:8px; }
+.native-home :is(.insight-card,.monitor,.activity-card,.plan-card,.focus-tile,.trend-card) { background:var(--surface);border:1px solid #ffffff05;border-radius:13px;box-shadow:none; }
+.native-home .insight-card { background:#22272b;margin:4px 0 13px; }.native-home .monitors { margin:0 0 21px; }
+.native-home .monitor { min-height:90px; }.native-home .section-heading h2 { font-size:21px;font-weight:650; }
+.native-home .card-head h2,.mini-heading,.monitor-heading { letter-spacing:.085em; }
+.v-link,.v-card-head { display:flex;align-items:center;gap:10px;width:100%;text-align:left; }
+.v-link { min-height:47px;padding:11px 14px;margin:0 0 10px;background:#2a2f33;border-radius:10px;font-size:14px; }
+.v-link .icon:last-child,.v-card-head .icon:last-child { margin-left:auto;width:15px;color:#919a9e; }
+.v-link .icon:first-child { color:#abb5bb; }.nav-pill { backdrop-filter:blur(18px); }.nav-pill button.active { color:#fff; }
+.nav-pill button.active .icon { filter:none; }.insights-fab { background:#232a31; }
+.app-shell:is(.screen-sleep,.screen-recovery,.screen-stress,.screen-health,.screen-healthMonitor,.screen-patterns) .app-header { display:none; }
+.app-shell:is(.screen-sleep,.screen-recovery,.screen-stress,.screen-health,.screen-healthMonitor,.screen-patterns) .page-title { margin:0 0 14px;padding-top:max(16px,env(safe-area-inset-top));min-height:60px; }
+.page-title h1,.title-date { font-size:13px;font-weight:750;letter-spacing:.14em; }
+.title-date { display:flex;align-items:center;gap:5px;text-transform:uppercase; }.title-date .icon { width:12px;height:12px; }
+.score-ring { position:relative;width:min(66vw,268px);aspect-ratio:1;margin:7px auto 15px; }
+.score-ring svg { width:100%;height:100%;transform:rotate(-90deg);overflow:visible; }
+.score-ring circle { fill:none;stroke-width:7; }.ring-track { stroke:var(--track); }.ring-fill { stroke:var(--ring-color); }
+.ring-center { position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center; }
+.ring-wordmark { font-size:clamp(12px,3.3vw,17px);font-weight:350;letter-spacing:.2em;color:#b7bdc1; }
+.ring-center strong,.v-gauge strong { font-size:clamp(49px,14vw,72px);line-height:1.05;letter-spacing:-.055em;font-weight:730;font-variant-numeric:tabular-nums; }
+.ring-center b,.v-gauge b { text-transform:uppercase;letter-spacing:.12em;font-size:12px;max-width:72%; }.ring-center strong small { font-size:.35em; }
+.ring-rating { color:#b2c7ce;font-size:9px;font-weight:700;letter-spacing:.1em;margin-top:3px; }
+.v-source { text-align:center;font-size:11px;line-height:1.6;color:#b3bec4;margin:0 0 13px; }
+.v-score { max-width:570px;margin:auto; }.v-factors { padding:4px 14px 12px;background:linear-gradient(170deg,#2b3135,#1e2326);border:1px solid #ffffff0c;border-radius:12px;margin-bottom:15px; }
+.v-row { display:flex;align-items:center;gap:10px;min-height:48px;border-bottom:1px solid #ffffff13; }
+.v-row:last-of-type { border:0; }.v-row .icon { width:18px;height:18px;color:#a9afb2; }.v-row span { flex:1;font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase; }
+.v-row strong { font-size:16px;white-space:nowrap; }.v-row small { color:#bad0dc;font-size:10px; }
+.v-foot { border-radius:6px;background:#0003;padding:9px 10px;color:#c2c8cb;font-size:11px;line-height:1.5;margin-top:8px; }
+.v-coach { background:linear-gradient(#15191c,#15191c) padding-box,linear-gradient(110deg,#7469aa,#4f91a2) border-box;border:1px solid transparent;border-radius:13px;padding:16px;margin:14px 0; }
+.v-coach p { color:#e0e5e7;line-height:1.55;font-size:14px;margin:0; }.v-coach button { color:#afa9ed;font-size:10px;letter-spacing:.11em;font-weight:720;text-transform:uppercase;min-height:38px;display:flex;align-items:center;gap:7px; }
+.v-coach button svg { width:15px; }.v-subhead,.v-monitor h2,.v-card-head,.v-heart h2 { margin:0;font-size:12px;letter-spacing:.13em;text-transform:uppercase;font-weight:720; }
+.v-subhead { margin:18px 0 12px; }.v-night-heading { text-align:center;margin:15px 0; }.v-night-heading strong { display:block;font-size:48px;letter-spacing:-.05em; }.v-night-heading span { font-size:12px;color:#bec6ca; }
+.v-monitor { padding:17px 15px;border-radius:14px;background:linear-gradient(150deg,#31363a,#252a2d);margin:14px 0; }
+.v-card-head { min-height:32px; }.v-monitor-strip { display:grid;grid-template-columns:repeat(5,1fr);margin:16px 0 10px; }
+.v-monitor-strip button { min-width:0;display:grid;gap:8px;justify-items:center;border-right:1px solid #ffffff15; }.v-monitor-strip button:last-child { border:0; }
+.v-monitor-strip .icon { width:21px;height:21px;color:#aab2b7; }.v-monitor-strip b { font-size:10px;letter-spacing:.075em; }
+.v-monitor-strip span { border-radius:4px;font-size:13px;font-weight:700;padding:2px 5px; }.within { background:#15463b;color:#37dfad; }.outside { background:#4b402b;color:#ffd185; }.unknown { color:#9da5aa; }
+.v-heart { background:linear-gradient(0deg,#141a1d16,#ffffff03),repeating-linear-gradient(0deg,transparent 0 17px,#8da3ae0c 18px 19px),repeating-linear-gradient(90deg,transparent 0 17px,#8da3ae09 18px 19px);padding:15px 10px 4px; }
+.v-heart-grid { display:grid;grid-template-columns:62px minmax(0,1fr);align-items:center;gap:3px; }.v-heart-reading { display:grid;gap:2px; }.v-heart-reading .icon { color:#149fe6;fill:#149fe6; }
+.v-heart-reading strong { font-size:37px;letter-spacing:-.05em; }.v-heart-reading small,.v-stress-preview span { color:#b7bec3;font-size:11px; }
+.v-heart .v-source { text-align:left; }.v-mini-chart .chart-wrap { padding:0; }.v-mini-chart .chart-readout { padding:0;font-size:9px;min-height:16px; }
+.v-gauge { width:min(76vw,345px);margin:8px auto;position:relative; }.v-gauge svg { width:100%;display:block; }.v-gauge text { fill:#b9c1c4;font-size:7px; }
+.v-gauge>div { position:absolute;bottom:18%;width:100%;display:grid;justify-items:center;gap:3px; }.v-gauge b { color:var(--mint);font-size:10px; }
+.v-stress-preview,.stress-legend { display:flex;gap:12px;justify-content:space-between;margin-top:15px; }
+.v-stress-preview strong { display:block;color:white;font-size:27px; }.v-stress-preview small { font-size:12px;color:#b7bec3; }
+.stress-proportion { display:flex;height:9px;border-radius:3px;overflow:hidden;gap:2px;margin:17px 0; }.stress-legend span { font-size:10px;color:#bcc4c8; }.stress-legend b { display:block;color:white;font-size:14px;margin-top:5px; }
+.stress-legend i { display:inline-block;width:6px;height:6px;margin-right:4px;border-radius:50%; }
+.v-tiles { align-content:start; }.v-tiles .health-tile { background:#2c3236; }.patterns-screen { max-width:580px;margin:auto; }.patterns-screen h2 { font-size:22px; }.patterns-screen>p,.pattern-item p { font-size:13px;color:#bac3c9;line-height:1.55; }
+.pattern-scale,.pattern-item summary>div:first-child { display:flex;justify-content:space-between;gap:6px; }.pattern-scale { font-size:10px;color:#b9c2c8;margin:20px 0 10px; }
+.pattern-item { background:#2b3034;border-radius:9px;padding:14px;margin:7px 0; }.pattern-item summary { list-style:none;cursor:pointer; }.pattern-item summary::-webkit-details-marker { display:none; }
+.pattern-item summary strong,.pattern-item summary b { font-size:12px; }.pattern-track { height:6px;margin-top:12px;background:repeating-linear-gradient(125deg,#454b50 0 2px,#363c40 3px 5px);position:relative;border-radius:8px; }.pattern-track:after { content:'';position:absolute;left:50%;top:0;width:3px;height:6px;background:#d8dddf; }.pattern-track i { display:block;position:absolute;height:100%;width:var(--size);background:var(--mint);border-radius:6px; }
+#sync-line:not([hidden]) { display:flex;align-items:center;justify-content:center;gap:8px;position:fixed;bottom:calc(85px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:8;pointer-events:none;white-space:nowrap;background:#1f292ef2;border:1px solid #ffffff21;border-radius:18px;padding:7px 12px;font-size:11px; }
+#sync-line:before { content:'';width:9px;height:9px;border:2px solid #ffffff2a;border-top-color:#85cbd8;border-radius:50%; }
+@media(min-width:900px){.app-shell { background:radial-gradient(ellipse 900px 610px at 35% 0,#263239,transparent),#121719; }.native-home { margin-top:10px; }.native-home .dials { padding:10px 10px 25px; }.home-secondary { padding-top:0; }.v-detail-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start; }.v-detail-grid .v-score { width:100%; }.v-score:only-child { max-width:530px; }.v-subhead { margin-top:12px; }.v-heart { margin-bottom:18px; }.screen-sleep .v-score { max-width:520px; }}
+@media(prefers-reduced-motion:no-preference){.ring-fill { animation:score-in .88s cubic-bezier(.21,.7,.16,1) both; } @keyframes score-in { from {stroke-dasharray:0 100;} }.v-factors,.v-monitor,.v-coach { animation:arrive .32s ease-out both; }.pattern-track i { animation:grow-bar .5s ease-out;transform-origin:center; }#sync-line:before { animation:sync-rotate 1s linear infinite; } @keyframes sync-rotate { to { transform:rotate(1turn); } }}

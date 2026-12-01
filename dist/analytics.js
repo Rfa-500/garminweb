@@ -16,10 +16,11 @@ function quantile(items, q) {
   const at = (sorted.length - 1) * q, low = Math.floor(at), part = at - low;
   return sorted[low] + (sorted[Math.min(low + 1, sorted.length - 1)] - sorted[low]) * part;
 }
+const dayFormatters=new Map();
 export function localDate(iso, timezone = 'America/Panama') {
   if (!iso || !Number.isFinite(Date.parse(iso))) return null;
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(iso)).map(p => [p.type, p.value]));
-  return `${parts.year}-${parts.month}-${parts.day}`;
+  if(!dayFormatters.has(timezone))dayFormatters.set(timezone,new Intl.DateTimeFormat('en-CA',{timeZone:timezone,year:'numeric',month:'2-digit',day:'2-digit'}));
+  return dayFormatters.get(timezone).format(new Date(iso));
 }
 function selectedDay(snapshot, date) {
   const day = date || localDate(snapshot?.dataThrough, snapshot?.timezone);
@@ -135,7 +136,7 @@ export function analyzeSport(snapshot, sport, periodDays = 28, endDate) {
 export function healthBaselines(snapshot, date) {
   const day = selectedDay(snapshot, date), start = shift(day, -28);
   const history = list(snapshot?.history).filter(row => row.date >= start && row.date < day);
-  const keys = ['hrv', 'restingHr', 'respiration', 'stress', 'bodyBattery', 'sleepMinutes', 'sleepScore'];
+  const keys = ['hrv', 'restingHr', 'respiration', 'stress', 'bodyBattery', 'sleepMinutes', 'sleepScore','pulseOx','skinTemperature'];
   const metrics = Object.fromEntries(keys.map(key => {
     const observations = history.filter(row => finite(row[key]) != null).map(row => row[key]);
     const baseline = quantile(observations, 0.5), value = metricOn(snapshot, key, day), enough = observations.length >= 7;

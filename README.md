@@ -12,7 +12,7 @@ The Vercel backend uses private Blob storage, server-only Garmin credentials, Ve
 
 Required production variables: `GARMIN_PERSONAL_API_KEY`, `APP_SESSION_SECRET`, `BLOB_READ_WRITE_TOKEN`, `DASHBOARD_ORIGIN`, `PRIVATE_DASHBOARD_ENABLED`, `INITIAL_PROFILE`, and `INITIAL_GOALS`. Secrets and personal profile values must be encrypted. The initial profile and goals are used only when initializing an empty private store.
 
-The browser shows saved insights first and requests a quiet check on opening and every 30 minutes while visible. Manual refresh requests the latest available Garmin data. Failed or unchanged reads preserve saved information. No background scheduler is enabled.
+The browser shows saved insights first and requests Garmin data on every open or return to the foreground, then every 30 minutes while visible. Manual refresh requests the latest available Garmin data. Failed or unchanged reads preserve saved information. No background scheduler is enabled.
 
 Calculated feedback works without an AI provider. Optional AI-written feedback uses the Vercel AI SDK and requires `AI_FEEDBACK_ENABLED=true`, `AI_GATEWAY_API_KEY`, and a supported `AI_FEEDBACK_MODEL`; it is disabled by default. A Garmin key does not authorize AI inference.
 

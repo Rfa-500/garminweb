@@ -27,6 +27,7 @@ http.createServer(async(req,res)=>{
       if(!local){send(res,404,{error:'Local Garmin connection is not initialized'});return;}
       if(req.method!=='GET'&&req.headers['x-csrf-token']!==csrf){send(res,403,{error:'Session token required'});return;}
       if(pathname==='/api/v1/snapshot'&&req.method==='GET'){send(res,200,local);return;}
+      if(pathname==='/api/v1/dashboard'&&req.method==='GET'){const [goals,profile]=await Promise.all([privateJson('goals.json',defaults),privateJson('profile.json',emptyProfile)]);send(res,200,{snapshot:local,goals,profile});return;}
       if(pathname==='/api/v1/profile'&&req.method==='GET'){send(res,200,await privateJson('profile.json',emptyProfile));return;}
       if(pathname==='/api/v1/profile'&&req.method==='PUT'){const current=await privateJson('profile.json',emptyProfile);const next=validateProfile(await payload(req));if(next.version!==current.version+1){send(res,409,{error:'Reload current profile'});return;}await atomic('profile.json',next);send(res,200,next);return;}
       if(pathname==='/api/v1/goals'&&req.method==='GET'){send(res,200,await privateJson('goals.json',defaults));return;}
@@ -38,7 +39,7 @@ http.createServer(async(req,res)=>{
           const raw=await privateJson('garmin-raw.json');
           const goals=await privateJson('goals.json',defaults),profile=await privateJson('profile.json',emptyProfile);
           const previous={raw,goals,profile,snapshot:local,lastCheckedAt:(await privateJson('sync.json'))?.lastCheckedAt};
-          const next=await refreshState(previous,{reason:body.reason==='check'?'check':'manual'});
+          const next=await refreshState(previous,{reason:body.reason==='check'?'check':body?.reason==='open'?'open':'manual'});
           await atomic('garmin-raw.json',next.raw);await atomic('snapshot.json',next.snapshot);await atomic('sync.json',{lastCheckedAt:next.lastCheckedAt});return next.snapshot;
         })().finally(()=>{refreshJob=null;});
         send(res,200,{snapshot:await refreshJob});return;

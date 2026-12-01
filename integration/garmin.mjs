@@ -76,10 +76,12 @@ export async function collectGarmin(endDate=new Intl.DateTimeFormat('en-CA',{tim
   endpoints.pulseOxDay=`/wellness-service/wellness/daily/spo2acclimation/${endDate}`;
   let previous=options.previous||{};if(!options.previous)try{previous=JSON.parse(await readFile(new URL('../.local/garmin-raw.json',import.meta.url),'utf8'));}catch{}
   const result={fetchedAt:new Date().toISOString(),startDate,endDate,errors:{}};
+  let freshNight=null;
   for(const[name,path]of Object.entries(endpoints)){
     try{
       let next=await request(path);
       if(name==='activities'&&Array.isArray(next)&&next.length===100){let offset=100;while(offset<=1000){const page=await request(path.replace('start=0','start='+offset));if(!Array.isArray(page))throw Error('Invalid activities page');next.push(...page);if(page.length<100)break;offset+=100;}if(offset>1000)throw Error('Activity pagination limit reached');}
+      if(name==='sleep'&&next?.calendarDate===endDate&&sourceTime(next.sleepEndTimestampGMT)!=null)freshNight=next;
       const empty=next==null||(Array.isArray(next)&&next.length===0)||(name==='daily'&&!next.data?.length)||(name==='hrv'&&!next.hrvSummary);
       result[name]=empty&&previous[name]!=null?previous[name]:next;
     }catch(e){result.errors[name]=e.message;if(previous[name]!=null)result[name]=previous[name];}
@@ -101,7 +103,17 @@ export async function collectGarmin(endDate=new Intl.DateTimeFormat('en-CA',{tim
   result.activities=[...new Map([...(previous.activities||[]),...(result.activities||[])].map(a=>[String(a.activityId),a])).values()];
   const mergeDays=(oldRows,newRows,key='calendarDate')=>[...new Map([...(oldRows||[]),...(newRows||[])].filter(r=>r?.[key]>=new Date(Date.parse(endDate)-365*86400000).toISOString().slice(0,10)).map(r=>[r[key],r])).values()];
   result.daily={data:mergeDays(previous.daily?.data,result.daily?.data)};
-  result.sleepHistory=mergeDays(previous.sleepHistory,result.sleepHistory);
+  // A retained single-night response must never override a newly revised range result.
+  const priorNights=[...(previous.sleepHistory||[]),...(previous.sleep?.calendarDate?[previous.sleep]:[])];
+  const freshSummaries=(result.sleepHistory||[]).filter(r=>sourceTime(r?.sleepEndTimestampGMT)!=null);
+  const nights=mergeDays(priorNights,freshSummaries);
+  if(freshNight){
+    const summary=freshSummaries.find(r=>r.calendarDate===freshNight.calendarDate);
+    if(summary?.sleepScores?.overall?.value!=null&&freshNight.sleepScores?.overall?.value==null)
+      freshNight={...freshNight,sleepScores:{...freshNight.sleepScores,overall:summary.sleepScores.overall}};
+  }
+  result.sleepHistory=mergeDays(nights,freshNight?[freshNight]:[]);
+  result.sleep=freshNight||result.sleepHistory.filter(r=>r.calendarDate<=endDate).sort((a,b)=>a.calendarDate.localeCompare(b.calendarDate)).at(-1)||null;
   result.hrvHistory={hrvSummaries:mergeDays(previous.hrvHistory?.hrvSummaries,result.hrvHistory?.hrvSummaries)};
   result.bodyBatteryDays=mergeDays(previous.bodyBatteryDays,result.bodyBatteryDays,'date');
   if(previous.archive)result.archive=previous.archive;

@@ -6,6 +6,19 @@ import {validateGoals} from '../dist/data.js';
 import {validateProfile} from '../dist/personalization.js';
 import {sessionCookie,validSession,csrfFor,validMutation} from '../integration/web-security.mjs';
 export const config={maxDuration:120};
+const activeRefreshes=new Map();
+
+async function updateFromGarmin(state,etag,reason){
+  const next=await refreshState(state,{reason});
+  if(next===state)return state.snapshot;
+  try{
+    await writeCloudState(next,etag);
+    return next.snapshot;
+  }catch{
+    // A concurrent refresh or settings change has committed a newer version.
+    return (await readCloudState()).state.snapshot;
+  }
+}
 
 // Every production route is protected by Vercel Authentication (all deployments).
 // Preview environments have no Garmin credential and fail closed here.
@@ -27,6 +40,7 @@ export default async function handler(req,res){
   try{
     const body=req.method==='GET'?null:await requestBody(req);
     const {state,etag}=await loadCloudState();
+    if(req.method==='GET'&&route==='dashboard')return send(200,{snapshot:state.snapshot,profile:state.profile,goals:state.goals});
     if(req.method==='GET'&&['snapshot','goals','profile'].includes(route))return send(200,state[route]);
     if(req.method==='POST'&&route==='import'){
       const raw={...state.raw,archive:combineArchives(state.raw.archive,body)};
@@ -35,9 +49,11 @@ export default async function handler(req,res){
       return send(200,{snapshot:next.snapshot});
     }
     if(req.method==='POST'&&route==='refresh'){
-      const next=await refreshState(state,{reason:body?.reason==='check'?'check':'manual'});
-      if(next!==state)try{await writeCloudState(next,etag);}catch{return send(200,{snapshot:(await readCloudState()).state.snapshot});}
-      return send(200,{snapshot:next.snapshot});
+      const reason=body?.reason==='check'?'check':body?.reason==='open'?'open':'manual';
+      // Only full source reads may coalesce with an opening or manual request.
+      const key=etag+(reason==='check'?':timer':':fresh');
+      if(!activeRefreshes.has(key))activeRefreshes.set(key,updateFromGarmin(state,etag,reason).finally(()=>activeRefreshes.delete(key)));
+      return send(200,{snapshot:await activeRefreshes.get(key)});
     }
     if(req.method==='PUT'&&['goals','profile'].includes(route)){
       if(JSON.stringify(body).length>16000)return send(413,{error:'Request too large'});

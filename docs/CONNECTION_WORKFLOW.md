@@ -22,7 +22,7 @@ A device feature is not necessarily exposed by the API. Training Readiness, Trai
 
 Save the activity and let CIRQA sync to Garmin Connect through your phone. The dashboard cannot read an out-of-range band directly. Once Garmin's API returns the new activity, it appears after the next dashboard check or manual refresh. It is matched to previous sessions of the same sport. Higher training load is described as more effort, not proof of improved sport performance.
 
-The browser requests a check on opening and every 30 minutes while visible. The server enforces the interval. No new data, an unavailable phone, or a source failure leaves the last saved information in place without repeated warnings. With the dashboard closed, there is currently no scheduled check.
+The browser requests fresh Garmin records on every open or return to the foreground. Only the periodic checks use the 30-minute interval. The last saved dashboard stays usable during each request. No new data, an unavailable phone, or a source failure leaves the last saved information in place without repeated warnings. With the dashboard closed, there is currently no scheduled check.
 
 ## 5. Manual refresh
 

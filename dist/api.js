@@ -15,6 +15,15 @@ export function getSavedSnapshot(){return read('snapshot',config.mode==='demo'?d
 async function request(path,options={}){const mutating=options.method&&!['GET','HEAD'].includes(options.method);if(mutating&&!config.csrfToken)throw Error('Missing CSRF session bootstrap');const response=await fetch(config.apiBase+path,{credentials:'same-origin',...options,headers:{'Content-Type':'application/json',...(mutating?{'X-CSRF-Token':config.csrfToken}:{}),...options.headers},signal:AbortSignal.timeout(config.requestTimeoutMs)});if(!response.ok){const detail=await response.json().catch(()=>({}));throw Error(detail.error||('Request failed ('+response.status+')'));}return response.status===204?null:response.json();}
 function accept(s){validateSnapshot(s);if(s.mode!==config.mode)throw Error('Snapshot mode mismatch');const previous=getSavedSnapshot();if(previous&&Date.parse(s.generatedAt)<Date.parse(previous.generatedAt))throw Error('Older snapshot');save('snapshot',s);return s;}
 export async function loadLatest(){if(config.mode==='demo')return getSavedSnapshot();return accept(await request('/snapshot'));}
+export async function loadDashboard(){
+  const data=await request('/dashboard');
+  const goals=validateGoals(data.goals),profile=validateProfile(data.profile);
+  if(goals.version>=getSavedGoals().version)save('goals',goals);
+  if(profile.version>=getSavedProfile().version)save('profile',profile);
+  const current=getSavedSnapshot();
+  const snapshot=current&&current.generatedAt>data.snapshot.generatedAt?current:accept(data.snapshot);
+  return {snapshot,goals:getSavedGoals(),profile:getSavedProfile()};
+}
 export async function loadGoals(){if(config.mode==='demo')return getSavedGoals();const g=validateGoals(await request('/goals'));save('goals',g);return g;}
 export async function persistGoals(goals){validateGoals(goals);const next=config.mode==='demo'?goals:validateGoals(await request('/goals',{method:'PUT',body:JSON.stringify(goals)}));save('goals',next);return next;}
 let inflight;

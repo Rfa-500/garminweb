@@ -8,6 +8,7 @@ export function buildState(raw,goals=liveDefaultGoals,profile=emptyProfile){
   profile=validateProfile(profile);
   const snapshot=normalizeGarmin(raw,goals);
   snapshot.profile=profile;
+  snapshot.coverage.analysisVersion=2;
   snapshot.recommendations=personalFeedback(snapshot,goals,profile);
   snapshot.coverage.aiConnected=false;
   return {schemaVersion:1,raw,goals,profile,snapshot,lastCheckedAt:new Date().toISOString()};
@@ -21,7 +22,7 @@ export async function refreshState(previous,{reason='manual',request=collectGarm
   if(reason==='check'&&now-Date.parse(previous.lastCheckedAt||0)<30*60000)return previous;
   try{
     const raw=await request(undefined,{previous:previous.raw,persist:false});
-    if(sourceFingerprint(raw)===sourceFingerprint(previous.raw))return {...previous,lastCheckedAt:new Date(now).toISOString()};
+    if(previous.snapshot.coverage?.analysisVersion===2&&sourceFingerprint(raw)===sourceFingerprint(previous.raw))return {...previous,lastCheckedAt:new Date(now).toISOString()};
     const next=buildState(raw,previous.goals,previous.profile);
     if(Date.parse(next.snapshot.dataThrough)<Date.parse(previous.snapshot.dataThrough))throw Error('Source regressed');
     try{const ai=await generateCoachFeedback(next);if(ai){next.snapshot.recommendations.unshift(ai);next.snapshot.coverage.aiConnected=true;}}catch{/* Calculated feedback remains available. */}
