@@ -75,3 +75,4 @@
 .align-track {position:relative;height:8px;border-radius:9px;background:#414a52;}
 .align-track i,.align-track em {position:absolute;top:0;height:100%;border-radius:inherit;}
 .align-track em {background:white;height:16px;width:2px;top:-4px;}.align-axis {margin-top:12px;font-size:.76rem;}
+.phase-wheel [data-sleep-phase] {cursor:pointer;pointer-events:stroke;}

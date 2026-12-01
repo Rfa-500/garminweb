@@ -23,10 +23,11 @@ export function stageWheel(row,selected){
   const slices=keys.map(k=>{
     const share=stages[k]/total,angle=offset;offset+=share;
     if(share===0)return '';
-    if(share===1)return `<circle cx="60" cy="60" r="53" fill="none" stroke="${sleepStages[k].color}" stroke-width="6"/>`;
+    if(share===1)return `<circle cx="60" cy="60" r="53" fill="none" stroke="${sleepStages[k].color}" stroke-width="6"/><circle data-sleep-phase="${k}" cx="60" cy="60" r="53" fill="none" stroke="transparent" stroke-width="20"/>`;
     const pos=a=>[60+53*Math.sin(a*2*Math.PI),60-53*Math.cos(a*2*Math.PI)].map(v=>v.toFixed(3)).join(' ');
     const pad=Math.min(.002,share/5);
-    return `<path d="M${pos(angle+pad)} A53 53 0 ${share-pad*2>.5?1:0} 1 ${pos(offset-pad)}" fill="none" stroke="${sleepStages[k].color}" stroke-width="${chosen===k?8:5}" opacity="${chosen&&chosen!==k?.32:1}"/>`;
+    const arc=`M${pos(angle+pad)} A53 53 0 ${share-pad*2>.5?1:0} 1 ${pos(offset-pad)}`;
+    return `<path d="${arc}" fill="none" stroke="${sleepStages[k].color}" stroke-width="${chosen===k?8:5}" opacity="${chosen&&chosen!==k?.32:1}"/><path data-sleep-phase="${k}" d="${arc}" fill="none" stroke="transparent" stroke-width="20"/>`;
   });
   const totalLabel=measured(row.sleepMinutes)?'Total sleep':'Classified time';
   const value=chosen?stages[chosen]:row.sleepMinutes??total;
