@@ -47,3 +47,9 @@ test('tap and drag use the closest recorded time, stage interval, trace, or sche
   assert.equal(nearestReading(points,11,11,'rows'),0);
   assert.equal(nearestReading([{left:0,right:60,y:10},{left:60,right:62,y:50}],59,50),0);
 });
+test('focus uses the athlete’s own workload baseline when three similar sessions have load readings',()=>{
+  const history=Array.from({length:3},(_,i)=>workout('h'+i,'2026-05-0'+(i+1),'Soccer',60,{activityTrainingLoad:60}));
+  const c=compareActivities({activities:[current,previous,...history]},'c');
+  assert.match(nextFocus(c,goals)[1],/50% above your similar-length average/);
+  assert.match(nextFocus(c,goals)[1],/sprint drill/);
+});

@@ -34,10 +34,15 @@ export function nextFocus(c, goals) {
   if (Number.isFinite(s.paceSecondsPerKm) && goals.targetKind === '5k-time' && current.type === 'Run' && Math.abs(s.distanceKm - 5) <= .1) {
     return ['Track your 5K pace', `Your recorded pace was ${Math.floor(s.paceSecondsPerKm / 60)}:${String(Math.floor(s.paceSecondsPerKm % 60)).padStart(2,'0')}/km. Compare your next 5K on a similar route.`];
   }
-  if (!c.comparableDuration && Number.isFinite(s.durationMinutes)) return ['Repeat one practice block', `Use the same drill and duration next time. These sessions differed by ${Math.round(Math.abs(c.deltas.durationMinutes))} min, making whole-session totals hard to compare.`];
-  if (matched.sampleCounts.loadPer60 >= 3 && s.loadPer60 > matched.averages.loadPer60 && Number.isFinite(s.loadPer60)) {
-    return ['Track how hard practice felt', `This was heavier per hour than your usual ${sport} session of this length. Note your effort after the next similar practice.`];
+  const usual = matched.averages.loadPer60;
+  if (matched.sampleCounts.loadPer60 >= 3 && usual > 0 && Number.isFinite(s.loadPer60)) {
+    const difference = Math.round((s.loadPer60 / usual - 1) * 100);
+    if (difference >= 10) {
+      const cue = sport === 'soccer' ? 'Note how hard your last sprint drill feels at the next similar practice.' : 'Note your effort in the final block of your next similar session.';
+      return [sport === 'soccer' ? 'Track late-session effort' : 'Check your finishing effort', `Load per hour was ${difference}% above your similar-length average. ${cue}`];
+    }
   }
+  if (!c.comparableDuration && Number.isFinite(s.durationMinutes)) return ['Repeat one practice block', `Use the same drill and duration next time. These sessions differed by ${Math.round(Math.abs(c.deltas.durationMinutes))} min, making whole-session totals hard to compare.`];
   if (goals.targetKind === 'session-duration' && Number.isFinite(goals.targetMinutes)) {
     return ['Check your planned minutes', `Your session goal is ${goals.targetMinutes} min. Compare time in play and average heart rate after your next similar practice.`];
   }
@@ -64,7 +69,7 @@ export function createTrainingReview(ui) {
     return `<section class="session-hero"><div class="session-intro"><div class="sport-kicker">${icon(sportIcon(a.type))}${open?'LATEST SESSION':'SESSION REVIEW'}</div>
       <h1>${esc(a.type)}</h1><p>${dateLabel(a.date,{weekday:'short',month:'short',day:'numeric'})} · ${shortTime(a.date)}</p>
       ${title?`<span class="session-benefit">${icon('activity')}${esc(title)}</span>`:''}</div>
-      <div class="effect-dial" aria-label="${label} ${val}${scale}"><svg viewBox="0 0 112 112" aria-hidden="true"><circle class="dial-track" cx="56" cy="56" r="49"/>${finite(filled)?`<circle class="effect-fill" cx="56" cy="56" r="49" pathLength="100" stroke-dasharray="${Math.min(100,Math.max(0,filled*100))} 100"/>`:''}</svg><div><b>${val}</b><small>${scale.trim()}</small><span>${label}</span></div></div>
+      <button type="button" class="effect-dial" data-session-scale="${esc(a.id)}" aria-label="Explain ${label.toLowerCase()} ${val}${scale}"><svg viewBox="0 0 112 112" aria-hidden="true"><circle class="dial-track" cx="56" cy="56" r="49"/>${finite(filled)?`<circle class="effect-fill" cx="56" cy="56" r="49" pathLength="100" stroke-dasharray="${Math.min(100,Math.max(0,filled*100))} 100"/>`:''}</svg><div><b>${val}</b><small>${scale.trim()}</small><span>${label}</span></div><i aria-hidden="true">i</i></button>
       <div class="session-facts">${facts.map(([symbol,name,value,unit,tone])=>`<div class="fact-${tone}"><span>${icon(symbol)}${name}</span><strong>${num(value)} <small>${unit}</small></strong></div>`).join('')}</div>
       ${open?`<button class="open-session" data-workout="${esc(a.id)}">Open session review ${icon('arrow')}</button>`:''}</section>`;
   }
@@ -112,7 +117,7 @@ export function createTrainingReview(ui) {
     if (!finite(value) || !finite(target) || target <= 0) return '';
 
     const before = c.previousStats?.durationMinutes;
-    return `<section class="goal-progress"><div class="review-kicker">${icon('target')}GOAL PROGRESS</div><div class="goal-numbers"><h3>${sessionGoal?'Session duration':'Workouts this week'}</h3><span><b>${num(value)}</b> / ${num(target)} ${sessionGoal?'min':''}</span></div><div class="goal-track"><i style="width:${Math.min(100,100*value/target)}%"></i></div><p>${sessionGoal?finite(before)?`${num(before)} min in the comparison session · ${value>=target?'goal reached':`${num(target-value,1)} min below your goal`} this time.`:`Your target is ${num(target)} minutes per session.`:`All sports through ${dateLabel(c.current.date)}.`}</p></section>`;
+    return `<section class="session-goal-card"><div class="review-kicker">${icon('target')}GOAL PROGRESS</div><div class="goal-numbers"><h3>${sessionGoal?'Session duration':'Workouts this week'}</h3><span><b>${num(value)}</b> / ${num(target)} ${sessionGoal?'min':''}</span></div><div class="goal-track"><i style="width:${Math.min(100,100*value/target)}%"></i></div><p>${sessionGoal?finite(before)?`${num(before)} min in the comparison session · ${value>=target?'goal reached':`${num(target-value,1)} min below your goal`} this time.`:`Your target is ${num(target)} minutes per session.`:`All sports through ${dateLabel(c.current.date)}.`}</p></section>`;
   }
   return {headline, action, compare, chart, goalProgress};
 }
