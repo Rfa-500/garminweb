@@ -1,9 +1,19 @@
-import {get,put} from '@vercel/blob';
+import {BlobNotFoundError,get,head,put} from '@vercel/blob';
 const pathname='dashboard/state.json';
 let initializing;
+async function readExisting(){
+ // Blob's metadata API supplies the version token expected by conditional writes.
+ // Read it first so a concurrent update during the download invalidates this write.
+ let metadata;
+ try{metadata=await head(pathname);}catch(error){if(error instanceof BlobNotFoundError)return null;throw error;}
+ const result=await get(pathname,{access:'private',useCache:false});
+ if(result?.statusCode!==200)return null;
+ if(!metadata.etag)throw Error('Missing private storage version');
+ return {state:await new Response(result.stream).json(),etag:metadata.etag};
+}
 export async function loadCloudState(){
- const existing=await get(pathname,{access:'private',useCache:false});
- if(existing?.statusCode===200)return {state:await new Response(existing.stream).json(),etag:existing.blob.etag};
+ const existing=await readExisting();
+ if(existing)return existing;
  if(!initializing)initializing=(async()=>{
   const {collectGarmin}=await import('./garmin.mjs');const {buildState}=await import('./state.mjs');
   const profile=JSON.parse(process.env.INITIAL_PROFILE||'null'),goals=JSON.parse(process.env.INITIAL_GOALS||'null');
@@ -16,9 +26,9 @@ export async function loadCloudState(){
  return initializing;
 }
 export async function readCloudState(){
-  const result=await get(pathname,{access:'private',useCache:false});
-  if(!result||result.statusCode!==200)throw Error('Private state not initialized');
-  return {state:await new Response(result.stream).json(),etag:result.blob.etag};
+  const result=await readExisting();
+  if(!result)throw Error('Private state not initialized');
+  return result;
 }
 export async function writeCloudState(state,etag){
   return put(pathname,JSON.stringify(state),{access:'private',addRandomSuffix:false,contentType:'application/json',...(etag?{ifMatch:etag,allowOverwrite:true}:{allowOverwrite:false})});

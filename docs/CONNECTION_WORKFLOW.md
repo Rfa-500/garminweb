@@ -16,7 +16,7 @@ The protected backend initializes an empty private store from Garmin using encry
 
 The collector reads daily summaries, sleep stages and sleep scores, overnight HRV, all paginated activities, heart-rate zones, selected daily heart-rate samples, daily Body Battery samples, Pulse Ox when available, and automatic-activity summaries. A first backfill requests 90 days of daily/HRV/sleep summaries; sleep requests never exceed 31 days. Future refreshes retain older observations and activity IDs. Fields include energy, hydration logs, stress/rest durations, sleep breathing and heart rate, naps, intensity minutes, activity duration, load and aerobic/anaerobic effects.
 
-A device feature is not necessarily exposed by the API. Training Readiness, Training Status, Recovery Time and skin temperature do not have corresponding endpoints in the inspected Personal API schema. They stay unavailable. Sleep-need units are not documented clearly enough to convert safely. LiveTrack, connected GPS, cycle/pregnancy tracking, and companion services remain Garmin Connect features; sensitive optional categories are not silently imported. [CIRQA capabilities](https://www.garmin.com/en-US/newsroom/press-release/wearables-health/meet-cirqa-smart-band-the-screen-free-health-and-fitness-tracker-from-garmin/)
+A device feature is not necessarily exposed by the API. Training Readiness, Training Status, Recovery Time and skin temperature do not have corresponding endpoints in the inspected Personal API schema. The private export can supply readiness, training status, load trends, and overnight skin temperature on recorded dates. Sleep-need units are not documented clearly enough to convert safely. LiveTrack, connected GPS, cycle/pregnancy tracking, and companion services remain Garmin Connect features; sensitive optional categories are not silently imported. [CIRQA capabilities](https://www.garmin.com/en-US/newsroom/press-release/wearables-health/meet-cirqa-smart-band-the-screen-free-health-and-fitness-tracker-from-garmin/)
 
 ## 4. What happens after a workout
 
@@ -40,4 +40,8 @@ When requested later, add a scheduler calling a server-only authenticated job ev
 
 ## 8. Historical Garmin export
 
-Keep the requested export private when Garmin delivers it. Its contents and formats need to be inspected before importing. Match activities by Garmin ID, preserve original timestamps and units, and merge rather than replace records. The export may extend wellness history beyond the API backfill. An export does not provide continuous syncing. Do not upload it to GitHub or a public static folder.
+1. Download the Garmin account export to your computer. Keep the original ZIP outside the public website.
+2. In the project directory, run `npm ci`, then `node scripts/import-history.mjs "path/to/Garmin.zip"`. The importer reads workout and wellness records and writes the prepared file to `.local/historical-import.json`. The prepared file excludes GPS coordinates and account details.
+3. Sign in to the private dashboard, open **More → Historical data**, choose the prepared JSON, then select **Import history**. The dashboard matches existing sessions and dates and saves the merged records privately.
+4. Check the timeline and trace counts on the import screen. Open **Sleep → Your night** for stage timestamps and overnight readings. In **Training**, choose a sport and open a workout to compare recorded heart-rate traces.
+5. Later refreshes preserve imported data. New workouts appear after Garmin Connect syncs and the dashboard checks the API. For detail supplied only by FIT files, import an updated export when available.
