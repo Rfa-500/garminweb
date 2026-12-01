@@ -87,6 +87,13 @@ function typeName(key) {
   return key ? key.replaceAll('_', ' ').replace(/\b\w/g, char => char.toUpperCase()) : 'Activity';
 }
 
+function sleepAlignment(night,date){
+  const a=night?.sleepAlignment;
+  if(!a||a.calendarDate!==date)return null;
+  const from=finite(a.optimalSleepWindowStartMins,-1440,1440),to=finite(a.optimalSleepWindowEndMins,-1440,1440);
+  if(from==null||to==null||to<=from||to-from>1440)return null;
+  return {from,to,midpoint:finite(a.optimalSleepWindowMidpointMins,from,to),actualMidpoint:finite(a.lastSleepMidpointMins,-1440,1440),status:text(a.status)};
+}
 function normalizeActivities(input) {
   const unique = new Map();
   for (const activity of array(input)) {
@@ -220,10 +227,16 @@ export function normalizeGarmin(raw, goals = liveDefaultGoals, options = {}) {
     ['awakeCount',sleep?.awakeCount,'times','DailySleepDTO.awakeCount',[0,1000]]
   ])metrics[key]=metric(value,unit,observedSleep,field,limits);
   const dailyByDate = new Map(daily.map(row => [row.calendarDate, row]));
+  const sleepEvents=array(raw.bodyBatteryDays).flatMap(report=>array(report.bodyBatteryActivityEvent)).filter(e=>e?.eventType==='SLEEP').map(e=>{
+    const start=Date.parse(garminGmtTimestamp(e.eventStartTimeGmt));
+    const duration=finite(e.durationInMilliseconds,1);
+    return {start,end:duration===null?null:start+duration,impact:finite(e.bodyBatteryImpact,-100,100)};
+  }).filter(e=>Number.isFinite(e.start)&&e.end>e.start&&e.impact!=null);
   const history = days.map(date => {
     const day = dailyByDate.get(date);
     const night = sleepByDate.get(date);
     const sleepRecord = normalizedSleepRecord(night);
+    const matchingSleep=sleepEvents.find(e=>Math.abs(e.start-Date.parse(garminGmtTimestamp(night?.sleepStartTimestampGMT)))<=15*60000&&Math.abs(e.end-Date.parse(sleepTime(night)))<=15*60000);
     const nightHrv = hrvByDate.get(date);
     const distances = activities.filter(activity => localDay(activity.date, timezone) === date && activity.distanceKm != null).map(activity => activity.distanceKm);
     const observedAt = dailyTime(day);
@@ -273,6 +286,10 @@ export function normalizeGarmin(raw, goals = liveDefaultGoals, options = {}) {
       sleepAvgHr:sleepObservedAt?finite(night?.avgHeartRate,1,300):null,
       sleepRespiration:sleepObservedAt?finite(night?.averageRespirationValue,1,100):null,
       sleepPulseOx:sleepObservedAt?finite(night?.averageSpO2Value,1,100):null,
+      sleepBatteryChange:matchingSleep?.impact??null,
+      sleepAlignment:sleepObservedAt?sleepAlignment(night,date):null,
+      sleepMinRespiration:sleepObservedAt?finite(night?.lowestRespirationValue,1,100):null,
+      sleepMinOx:sleepObservedAt?finite(night?.lowestSpO2Value,1,100):null,
       sleepStress:sleepObservedAt?finite(night?.avgSleepStress,0,100):null,
       awakeCount:sleepObservedAt?finite(night?.awakeCount,0,1000):null,
       napMinutes:sleepObservedAt&&finite(night?.napTimeSeconds)!=null?round(night.napTimeSeconds/60):null

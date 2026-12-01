@@ -1,10 +1,15 @@
-export function ringGraphic(percent,color,weight=6) {
+export function ringGraphic(percent,color,weight=6,target=null) {
   const amount=Number.isFinite(percent)?Math.max(0,Math.min(100,percent)):0;
   const r=45, x=50, y=50;
   const angle=(amount/100)*2*Math.PI-Math.PI/2;
   const endpoint=[(x+r*Math.cos(angle)).toFixed(3),(y+r*Math.sin(angle)).toFixed(3)];
   const segment=amount>=100?`<circle cx="50" cy="50" r="45" stroke="${color}"/>`:amount>0?`<path d="M50 5 A45 45 0 ${amount>50?1:0} 1 ${endpoint.join(' ')}" stroke="${color}" stroke-linecap="round"/>`:'';
-  return `<svg class="progress-graphic" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><g fill="none" stroke-width="${weight}"><circle cx="50" cy="50" r="45" stroke="#354047"/>${segment}</g></svg>`;
+  let mark='';
+  if(Number.isFinite(target)){
+    const t=(target/100)*2*Math.PI-Math.PI/2,edge=d=>[50+d*Math.cos(t),50+d*Math.sin(t)].map(n=>n.toFixed(2)).join(' ');
+    mark=`<path d="M${edge(r-weight/2-1.5)} L${edge(r+weight/2+1.5)}" stroke="#f8fcff" stroke-width="1.9" stroke-linecap="round"/>`;
+  }
+  return `<svg class="progress-graphic" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><g fill="none" stroke-width="${weight}"><circle cx="50" cy="50" r="45" stroke="#354047"/>${segment}${mark}</g></svg>`;
 }
 
 export function weekRows(history,date) {

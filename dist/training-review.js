@@ -1,3 +1,4 @@
+import {durationText} from './sessions.js';
 import {ringGraphic} from './visuals.js';
 
 export function sessionObservation(c, key) {
@@ -73,11 +74,11 @@ export function createTrainingReview(ui) {
     const scale = effect ? ' / 5' : hasTarget ? ` / ${goals.targetMinutes}m` : ' min';
     const title = a.benefit && !['Not provided','UNKNOWN'].includes(a.benefit) ? a.benefit.replaceAll('_',' ').toLowerCase() : '';
     const facts = [
-      ['clock','Duration',s.durationMinutes,'min','time'],['heart','Avg HR',s.avgHr,'bpm','heart'],
+      ['heart','Avg HR',s.avgHr,'bpm','heart'],
       ['bolt','Garmin load',s.trainingLoad,'','load']
     ].filter(([, ,value]) => finite(value));
     return `<section class="session-hero"><div class="session-intro"><div class="sport-kicker">${icon(sportIcon(a.type))}${open?'LATEST SESSION':'SESSION REVIEW'}</div>
-      <h1>${esc(a.type)}</h1><p>${dateLabel(a.date,{weekday:'short',month:'short',day:'numeric'})} · ${shortTime(a.date)}</p>
+      <h1>${esc(a.type)}</h1><span class="session-duration">${durationText(s.durationMinutes)}</span><p>${dateLabel(a.date,{weekday:'short',month:'short',day:'numeric'})} · ${shortTime(a.date)}</p>
       ${title?`<span class="session-benefit">${icon('activity')}${esc(title)}</span>`:''}</div>
       <button type="button" class="effect-dial" data-session-scale="${esc(a.id)}" aria-label="Explain ${label.toLowerCase()} ${val}${scale}">${ringGraphic(filled===null?null:filled*100,'#0093E7')}<div><b>${val}</b><small>${scale.trim()}</small><span>${label}</span></div><i aria-hidden="true">i</i></button>
       <div class="session-facts">${facts.map(([symbol,name,value,unit,tone])=>`<div class="fact-${tone}"><span>${icon(symbol)}${name}</span><strong>${num(value)} <small>${unit}</small></strong></div>`).join('')}</div>

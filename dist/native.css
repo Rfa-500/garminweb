@@ -40,7 +40,7 @@ button:active:not(:disabled),summary:active {opacity:.78;}button:focus-visible,s
 .dial .progress-graphic circle,.score-ring .progress-graphic circle,.effect-dial .progress-graphic circle {stroke-width:inherit;}
 .dial-value,.native-home .dial-value,.ring-center strong,.v-gauge strong,.chart-big,.health-value,.activity-score,.comparison-number,.v-night-heading strong,.detail-stat strong,.effect-dial b,.session-facts strong,.change-number,.md-value,.en-stat b {font-family:var(--figures);font-variant-numeric:tabular-nums;font-weight:600;letter-spacing:-.025em;}
 .native-home .dial-value {font-size:clamp(1.85rem,8.5vw,2.6rem);}.dial-value small,.chart-big small,.activity-score small {font-family:var(--ui);font-size:.72rem;letter-spacing:0;}
-.native-home .dial-label {display:flex;align-items:center;justify-content:center;min-height:29px;margin:4px 0 0;gap:2px;font-size:.70rem;letter-spacing:.06em;}
+.native-home .dial-label {text-transform:uppercase;display:flex;align-items:center;justify-content:center;min-height:29px;margin:4px 0 0;gap:2px;font-size:.70rem;letter-spacing:.06em;}
 .native-home .dial-label .icon{width:12px;height:12px;}
 .app-shell .section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:21px 0 8px;}
 .app-shell .section-heading h2 {font-size:1.25rem;line-height:1.2;font-weight:650;letter-spacing:-.04em;}
@@ -123,3 +123,20 @@ button.v-row {width:100%;text-align:left;color:var(--text);background:transparen
 .activity-row[data-workout] .activity-score {background:#125574;color:#fff;}
 .date-switch .date-label {min-height:44px;background:linear-gradient(#ffffff0c,#ffffff0c) center/100% 32px no-repeat;}
 dialog::backdrop {backdrop-filter:none;-webkit-backdrop-filter:none;}
+.dial-caption {display:block;color:var(--secondary);font-size:.75rem;font-weight:500;line-height:1.4;text-transform:none;letter-spacing:0;}
+.home-rings {margin-bottom:22px;}
+.activity-card .activity-row {width:100%;margin:8px 0 0;padding:10px 12px;min-height:60px;border-radius:12px;background:#303b42;border:1px solid #ffffff08;}
+.activity-card .activity-name {overflow-wrap:anywhere;}.activity-card .activity-time {font-variant-numeric:tabular-nums;}
+.duration-result b {font:600 1.7rem var(--figures);white-space:nowrap;}
+.session-duration {font:600 1.65rem var(--figures);color:#c6edff;display:block;margin:2px 0 7px;}
+.session-facts {grid-template-columns:repeat(2,minmax(0,1fr));}
+.session-parts {background:#1e2b32;border:1px solid var(--edge);border-radius:12px;padding:0 14px;margin:12px 0;}
+.session-parts summary,.session-parts>div {display:flex;gap:8px;align-items:center;min-height:44px;font-size:.86rem;}
+.session-parts summary {cursor:pointer;font-weight:600;}.session-parts summary span {margin-left:auto;color:#9fdcff;font-weight:500;}
+.session-parts .icon {width:18px;color:#69c5ed;}.session-parts>div {justify-content:space-between;border-top:1px solid var(--edge);}
+.session-parts p {font-size:.83rem;color:var(--secondary);line-height:1.5;}
+.chart-summary .chart-big {font-size:clamp(1.75rem,5vw,2.3rem);line-height:1.18;}
+.chart-summary .mini,.chart-insight {line-height:1.5;}
+.training-grid,.review-layout {row-gap:22px;}
+.train-chart,.train-period {margin-block-start:6px;}
+@media(prefers-reduced-motion:no-preference){.plot-choice button,.phase-buttons button,.activity-row,.last-practice {transition:background-color .18s,border-color .18s,color .18s;}.reading-selected .chart-point{stroke:#fff;stroke-width:1.5;}}

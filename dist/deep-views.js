@@ -1,3 +1,5 @@
+import {stageWheel,stageTrend,sleepStages,alignmentPanel} from './sleep-charts.js';
+import {durationText} from './sessions.js';
 import {periodComparison,sleepValue,sleepAfterSport,weeklyVolume,categorySummary} from './deep-analytics.js';
 import {localDate} from './analytics.js';
 
@@ -43,7 +45,8 @@ export function sleepBuckets(rows,metric,days) {
 
 export function createDeepViews({state,ui,render,sleepHero}){
  const {esc,num,hm,longTime,dateLabel,shortTime,icon,colors,pageTitle,dial,periods,historyWindow,lineChart,barsChart,insightCard}=ui;
- const stagePalette={awake:'#D8BF9D',rem:'#ADA3EF',light:'#80AFC7',deep:'#7473BB'};
+ const stagePalette=Object.fromEntries(Object.entries(sleepStages).map(([k,v])=>[k,v.color]));
+ let selectedPhase=null;
  let trendSleepKey='sleepMinutes',sleepTab='overview',nightMetric='sleepHeartRate',workoutSignal='speedMps';
  const finite=n=>typeof n==='number'&&Number.isFinite(n);
  const signed=(n,unit='')=>finite(n)?(n>0?'+':'')+num(n,1)+unit:'—';
@@ -77,17 +80,9 @@ export function createDeepViews({state,ui,render,sleepHero}){
     ${[0,.5,1].map(r=>`<text class="chart-label" x="${65+275*r}" y="${h-8}" text-anchor="${r===0?'start':r===1?'end':'middle'}">${time(start+r*(end-start))}</text>`).join('')}</svg></div><div id="readout-stages" class="chart-readout">Explore a sleep stage</div>`;
   return card('Stage timeline',`${hm(measured/60000)} classified · ${time(start)}–${time(end)}`,svg);
 }
- function stages(row) {
-  const durations=row.sleepStages||{};
-  const keys=['deep','rem','light','awake'].filter(k=>finite(durations[k])&&durations[k]>=0);
-  const total=keys.reduce((sum,k)=>sum+durations[k],0);
-  if (!keys.length||total<=0) return '';
-  return card('Your sleep stages','Share of classified time',`<div class="sn-distribution" aria-hidden="true">${keys.map(k=>`<i style="width:${100*durations[k]/total}%;background:${stagePalette[k]}"></i>`).join('')}</div>
-    <dl class="sn-stage-list">${keys.map(k=>`<div><dt><i style="background:${stagePalette[k]}"></i>${k==='rem'?'REM':k[0].toUpperCase()+k.slice(1)}</dt><dd><b>${hm(durations[k])}</b><span>${num(durations[k]/total*100)}%</span></dd></div>`).join('')}</dl>`);
-}
  function comparison() {
   const {snapshot,selectedDate,period}=state();
-  const rows=[['Time asleep','sleepMinutes',' min'],['Sleep score','sleepScore',' pts'],['Efficiency','efficiency',' pp'],['Deep + REM','deepRemMinutes',' min']];
+  const rows=[['Time asleep','sleepMinutes',' min'],['Sleep score','sleepScore',' pts'],['Efficiency','efficiency',' pp']];
   const parts=rows.map(([label,key,unit])=>{
     const c=periodComparison(snapshot,selectedDate,period,key);
     if(!c.count&&!c.previousCount) return '';
@@ -96,6 +91,11 @@ export function createDeepViews({state,ui,render,sleepHero}){
   }).join('');
   return card('How your sleep changed',`${period}-day averages · current and preceding periods`,parts?`<div class="sn-table-wrap"><table class="sn-table"><thead><tr><th>Metric</th><th>Current</th><th>Prior</th><th>Change</th></tr></thead><tbody>${parts}</tbody></table></div>`:'<p class="sn-empty">No nights recorded in either period.</p>');
 }
+ function nightVitals(row){
+  const fields=[['sleepAvgHr','Overnight heart rate',' bpm'],['restingHr','Resting heart rate',' bpm'],['hrv','Overnight HRV',' ms'],['sleepRespiration','Average breathing',' brpm'],['sleepMinRespiration','Lowest breathing',' brpm'],['sleepPulseOx','Average oxygen','%'],['sleepMinOx','Lowest oxygen','%'],['sleepStress','Average sleep stress',' / 100'],['sleepBatteryChange','Body Battery change',' pts'],['awakeCount','Awakenings',''],['skinTemperature','Skin temperature change',' °C']];
+  const entries=fields.filter(([key])=>finite(row[key]));
+  return entries.length?card('Overnight measurements','',`<dl class="night-vitals">${entries.map(([key,label,unit])=>`<div><dt>${label}</dt><dd>${key==='sleepBatteryChange'&&row[key]>0?'+':''}${num(row[key],1)}<small>${unit}</small></dd></div>`).join('')}</dl>`):'';
+ }
  function overnight(row) {
   const options={sleepHeartRate:['Heart rate','bpm','bpm','sleepAvgHr'],sleepHrv:['HRV','value','ms','hrv'],sleepBreathing:['Breathing','value','brpm','sleepRespiration']};
   const available=Object.keys(options).filter(k=>finite(row[options[k][3]])||row[k]?.some(p=>finite(p[options[k][1]])));
@@ -105,33 +105,36 @@ export function createDeepViews({state,ui,render,sleepHero}){
   const samples=(row[selected]||[]).filter(p=>finite(Date.parse(p.timestamp))&&finite(p[key])).sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp));
   const metricTabs=`<div class="sn-trend-tabs" aria-label="Overnight metric">${available.map(k=>`<button data-night-metric="${k}" aria-pressed="${selected===k}">${options[k][0]}</button>`).join('')}</div>`;
   const summary=finite(row[average])?`<div class="sn-trend-summary"><strong>${num(row[average],1)}<small> ${unit}</small></strong><span>Overnight average</span></div>`:'';
-  const chart=samples.length?lineChart(samples.map(p=>({time:Date.parse(p.timestamp),value:p[key],label:shortTime(p.timestamp),tooltip:`${shortTime(p.timestamp)} · ${num(p[key],1)} ${unit}`})),{timeSeries:true,id:'sleep-vitals',color:colors.sleep,unit,area:true}):'<p class="sn-empty">Only the overnight average was recorded.</p>';
+  const chart=samples.length?lineChart(samples.map(p=>({time:Date.parse(p.timestamp),value:p[key],label:shortTime(p.timestamp),tooltip:`${shortTime(p.timestamp)} · ${num(p[key],1)} ${unit}`})),{timeSeries:true,id:'sleep-vitals',color:selected==='sleepHeartRate'?'#ff907d':selected==='sleepHrv'?'#ae9bfa':'#7bc1e9',unit,area:true}):'<p class="sn-empty">Only the overnight average was recorded.</p>';
   return card('Overnight signals',title,metricTabs+summary+chart);
 }
  function scoreFactors(row){const names={quality:'Quality',duration:'Duration',recovery:'Recovery',deep:'Deep sleep',rem:'REM sleep',light:'Light sleep',restfulness:'Restfulness',interruptions:'Interruptions'},values=Object.entries(row.sleepScores||{}).filter(([k,v])=>names[k]&&finite(v));return values.length?card('What shaped your sleep score','Scores reported by Garmin',`<div class='factor-list'>${values.map(([k,v])=>`<div><span>${names[k]}</span><div class='slim-track'><i style='width:${v}%;background:${colors.sleep}'></i></div><b>${num(v)}</b></div>`).join('')}</div>`,'Each component uses Garmin’s 0–100 scale. Higher values indicate stronger component scores.'):'';}
  function temperature(row){if(!finite(row.skinTemperature))return '';return card('Overnight skin temperature','Compared with your Garmin baseline',stats([[signed(row.skinTemperature,'°'),'CHANGE FROM BASELINE'],[num(row.skinTemperatureAbsolute,1)+'°C','RECORDED SKIN TEMPERATURE']]),'This is skin temperature, not core body temperature. Read the trend alongside sleep, your environment, and how you feel.');}
  function durationChart() {
   const {goals,period}=state(), rows=historyWindow();
-  const options={sleepMinutes:'Duration',sleepScore:'Score',efficiency:'Efficiency',deepRemMinutes:'Deep + REM'};
+  const options={sleepMinutes:'Duration',sleepScore:'Score',efficiency:'Efficiency',stages:'Stages'};
   const timed=trendSleepKey.toLowerCase().includes('minutes'),goal=trendSleepKey==='sleepMinutes'&&goals.sleepHours>0?goals.sleepHours*60:null;
   const points=sleepBuckets(rows,trendSleepKey,period);
   const values=rows.map(r=>sleepValue(r,trendSleepKey)).filter(finite);
   const tabs=`<div class="sn-trend-tabs" aria-label="Sleep trend metric">${Object.entries(options).map(([k,label])=>`<button data-sleep-trend="${k}" aria-pressed="${k===trendSleepKey}">${label}</button>`).join('')}</div>`;
   const plot=body=>`<section class="card detail-panel sn-trend-panel" aria-label="Sleep trend">${tabs}${body}</section>`;
+  if(trendSleepKey==='stages')return plot(stageTrend(rows,period,dateLabel));
   if(!values.length) return plot('<p class="sn-empty">No readings in this period.</p>');
   const max=timed?Math.max(60,Math.ceil(Math.max(...values,goal||0)/60)*60):100;
   const y=v=>139-Math.min(v,max)/max*104;
-  const format=v=>timed?hm(v):num(v,1)+(trendSleepKey==='efficiency'?'%':'');
+  const format=v=>timed?durationText(v):num(v,1)+(trendSleepKey==='efficiency'?'%':' / 100');
   const axis=v=>timed?num(v/60,1)+'h':num(v);
   const width=296/Math.max(1,points.length), group=(p)=>p.days>1?`${dateLabel(p.start)}–${dateLabel(p.end)}`:dateLabel(p.start);
   const summary=values.reduce((n,v)=>n+v,0)/values.length;
-  const summaryHtml=`<div class="sn-trend-summary"><strong>${format(summary)}</strong><span>Average · ${values.length} ${values.length===1?'night':'nights'}</span></div>`;
+  const c=periodComparison(state().snapshot,state().selectedDate,period,trendSleepKey);
+  const compared=finite(c.delta)?Math.abs(c.delta)<.05?'Same as the previous period':(timed?durationText(Math.abs(c.delta)):num(Math.abs(c.delta),1)+(trendSleepKey==='efficiency'?' pp':' pts'))+' '+(c.delta>0?'above':'below')+' the previous average':'';
+  const summaryHtml=`<div class="sn-average"><span>${options[trendSleepKey]} · average of ${values.length} nights</span><strong>${format(summary)}</strong>${compared?`<small>${compared}</small>`:''}</div>`;
   if(!timed) {
     const measured=points.map(p=>p.value).filter(finite);
     const low=Math.max(0,Math.floor((Math.min(...measured)-2)/2)*2);
     const high=Math.min(100,Math.ceil((Math.max(...measured)+2)/2)*2);
     const trace=points.map(p=>({label:dateLabel(p.start),value:p.value,tooltip:`${group(p)} · ${finite(p.value)?format(p.value):'No reading'}${p.days>1?` · ${p.count}/${p.days} nights`:''}`}));
-    return plot(summaryHtml+lineChart(trace,{id:'sleep-trend',color:colors.sleep,min:low,max:high,unit:trendSleepKey==='efficiency'?'%':'pts'}));
+    return plot(summaryHtml+lineChart(trace,{id:'sleep-trend',color:trendSleepKey==='efficiency'?'#52d9bb':'#94a9ff',min:low,max:high,unit:trendSleepKey==='efficiency'?'%':'pts'}));
   }
   const ticks=new Set([0,Math.floor((points.length-1)/2),points.length-1]);
   const chart=`${summaryHtml}
@@ -139,11 +142,11 @@ export function createDeepViews({state,ui,render,sleepHero}){
     ${[0,max/2,max].map(v=>`<line class="chart-grid" x1="34" x2="343" y1="${y(v)}" y2="${y(v)}"/><text class="chart-label" x="1" y="${y(v)+4}">${axis(v)}</text>`).join('')}
     ${points.map((p,i)=>{
       const measured=finite(p.value), text=`${group(p)} · ${measured?format(p.value):'No reading'}${p.days>1?` · ${p.count}/${p.days} nights`:''}`;
-      return `<g tabindex="0" role="button" data-chart-point="${esc(text)}" data-readout="sleep-duration" aria-label="${esc(text)}"><rect x="${39+i*width}" y="${measured?y(p.value):26}" width="${Math.max(1,width*.76)}" height="${measured?Math.max(1,139-y(p.value)):114}" fill="${measured?colors.sleep:'transparent'}" rx="1.2"/></g>`;
+      return `<g tabindex="0" role="button" data-chart-point="${esc(text)}" data-readout="sleep-duration" aria-label="${esc(text)}"><rect x="${39+i*width}" y="${measured?y(p.value):26}" width="${Math.max(1,width*.76)}" height="${measured?Math.max(1,139-y(p.value)):114}" fill="${measured?(goal&&p.value>=goal?'#56cdbb':'#78a4c4'):'transparent'}" rx="1.2"/></g>`;
     }).join('')}
     ${goal?`<line x1="35" x2="343" y1="${y(goal)}" y2="${y(goal)}" stroke="#a6eddc" stroke-width="1.5" stroke-dasharray="5 4"/>`:''}
     ${points.map((p,i)=>ticks.has(i)?`<text class="chart-label" x="${39+i*width+width*.38}" y="163" text-anchor="${i===0?'start':i===points.length-1?'end':'middle'}">${dateLabel(p.start)}</text>`:'').join('')}
-    </svg></div><div class="sn-legend"><span>${period>28?'Average per date range':'Nightly reading'}</span>${goal?`<span class="sn-goal">${hm(goal)} goal</span>`:''}</div><div id="readout-sleep-duration" class="chart-readout">Explore readings</div>`;
+    </svg></div><div class="sn-legend"><span>${goal?'Below goal':period>28?'Average per date range':'Nightly reading'}</span>${goal?`<span class="met-key">Goal met</span><span class="sn-goal">${durationText(goal)} goal</span>`:''}</div><div id="readout-sleep-duration" class="chart-readout">Explore readings</div>`;
   return plot(chart);
 }
  function schedule() {
@@ -174,7 +177,7 @@ export function createDeepViews({state,ui,render,sleepHero}){
   const row={...current(),sleepStages:current().sleepStages??s.stages,sleepStart:current().sleepStart??s.start,sleepEnd:current().sleepEnd??s.end,date:selectedDate};
   const tabs=`<div class="detail-tabs sn-tabs" aria-label="Sleep detail view">${[['overview','Overview'],['night','Your night'],['trends','Trends']].map(([key,label])=>`<button id="sleep-view-${key}" data-sleep-view="${key}" class="${sleepTab===key?'active':''}" aria-pressed="${sleepTab===key}">${label}</button>`).join('')}</div>`;
   let content;
-  if(sleepTab==='night') content=`<div class="two-col"><section>${timeline(row)}${stages(row)}</section><section>${overnight(row)}${temperature(row)}</section></div>`;
+  if(sleepTab==='night') content=`<div class="two-col"><section>${stageWheel(row,selectedPhase)}${timeline(row)}</section><section>${alignmentPanel(row,state().snapshot.timezone)}${nightVitals(row)}${overnight(row)}</section></div>`;
   else if(sleepTab==='trends') content=`<div class="sn-night-title"><h2>Sleep trends</h2>${periods()}</div><div class="two-col"><section>${durationChart()}${schedule()}</section><section>${comparison()}</section></div>`;
   else {
     const timing=finite(s.bedtimeVariabilityMinutes)?`<li><span>Bedtime variability<small>${s.timingNights} recorded bedtimes · standard deviation</small></span><b>${num(s.bedtimeVariabilityMinutes)} min</b></li>`:'';
@@ -185,7 +188,7 @@ export function createDeepViews({state,ui,render,sleepHero}){
   return `${pageTitle('SLEEP')}<div class="sleep-native">${tabs}${content}</div>`;
 }
  function workoutOverlay(c){if(!c.previous)return '';const series=[{a:c.current,color:colors.effort,label:'Selected'},{a:c.previous,color:'#adb9c7',label:'Earlier'}],points=series.flatMap(s=>s.a.heartRateSamples||[]);if(series.some(s=>!s.a.heartRateSamples?.length))return card('Heart rate by session','Two recorded traces required',`<p class='empty-note'>One or both sessions lack recorded heart-rate samples. The session summaries below still show the available comparisons.</p>`);const low=Math.max(40,Math.floor(Math.min(...points.map(p=>p.bpm))/10)*10-10),high=Math.ceil(Math.max(...points.map(p=>p.bpm))/10)*10+10,maxMinutes=Math.max(1,...series.map(s=>Math.max(s.a.durationSec/60,(Date.parse(s.a.heartRateSamples.at(-1).timestamp)-Date.parse(s.a.date))/60000))),x=t=>35+t/maxMinutes*307,y=v=>145-(v-low)/(high-low)*115;
-  const plot=series.map((s,index)=>{let previous;let path='';const nodes=(s.a.heartRateSamples||[]).map(p=>{const minute=(Date.parse(p.timestamp)-Date.parse(s.a.date))/60000,px=x(minute),py=y(p.bpm);path+=(previous==null||minute-previous>5?'M':'L')+px.toFixed(2)+','+py.toFixed(2)+' ';previous=minute;const label=s.label+' · '+num(minute,1)+' min · '+p.bpm+' bpm';return `<g tabindex='0' role='button' data-chart-point='${label}' data-readout='compare-hr' aria-label='${label}'><circle cx='${px}' cy='${py}' r='4' fill='transparent'/></g>`;}).join('');return `<path d='${path}' stroke='${s.color}' stroke-width='1.6' ${index?`stroke-dasharray='5 3'`:''} fill='none'/>${nodes}`;}).join('');
+  const plot=series.map((s,index)=>{let previous,previousRecording;let path='';const nodes=(s.a.heartRateSamples||[]).map(p=>{const minute=(Date.parse(p.timestamp)-Date.parse(s.a.date))/60000,px=x(minute),py=y(p.bpm);path+=(previous==null||minute-previous>5||p.recordingId!==previousRecording?'M':'L')+px.toFixed(2)+','+py.toFixed(2)+' ';previous=minute;previousRecording=p.recordingId;const label=s.label+' · '+num(minute,1)+' min · '+p.bpm+' bpm';return `<g tabindex='0' role='button' data-chart-point='${label}' data-readout='compare-hr' aria-label='${label}'><circle cx='${px}' cy='${py}' r='4' fill='transparent'/></g>`;}).join('');return `<path d='${path}' stroke='${s.color}' stroke-width='1.6' ${index?`stroke-dasharray='5 3'`:''} fill='none'/>${nodes}`;}).join('');
   return card('Heart rate by session','Heart rate aligned by elapsed time',`<div class='chart-wrap'><svg viewBox='0 0 360 180' role='img' aria-label='Latest and previous workout heart-rate comparison'>${[low,(low+high)/2,high].map(v=>`<line class='chart-grid' x1='35' x2='343' y1='${y(v)}' y2='${y(v)}'/><text class='chart-label' x='2' y='${y(v)+4}'>${num(v)}</text>`).join('')}${plot}${[0,maxMinutes/2,maxMinutes].map(v=>`<text class='chart-label' x='${x(v)}' y='167' text-anchor='${v===0?'start':v===maxMinutes?'end':'middle'}'>${num(v)} min</text>`).join('')}</svg></div><div class='trace-legend'>${series.map(s=>`<span><i style='background:${s.color}'></i>${s.label} · ${dateLabel(s.a.date)} · ${hm(s.a.durationSec/60)}</span>`).join('')}</div><div class='chart-readout' id='readout-compare-hr'>Touch either trace to explore the recorded heart rate.</div>`,'Time is aligned to the start of each workout. Different lengths remain visible. A lower heart rate alone does not prove better performance.');
  }
  function recordedSignals(activity){
@@ -194,13 +197,13 @@ export function createDeepViews({state,ui,render,sleepHero}){
   const keys=Object.keys(signals).filter(key=>samples.some(p=>finite(p[key])));
   if(!keys.length)return '';
   const key=keys.includes(workoutSignal)?workoutSignal:keys[0], [title,unit,scale]=signals[key];
-  const points=samples.filter(p=>finite(p[key])).map(p=>({time:Date.parse(p.timestamp),value:p[key]*scale,label:shortTime(p.timestamp),tooltip:shortTime(p.timestamp)+' · '+num(p[key]*scale,2)+' '+unit}));
-  return card('Workout recordings',title+' · '+unit,`<div class='metric-tabs'>${keys.map(k=>`<button data-workout-signal='${k}' class='${k===key?'active':''}' aria-pressed='${k===key}'>${signals[k][0]}</button>`).join('')}</div>${lineChart(points,{id:'workout-signal',timeSeries:true,color:colors.effort,unit})}`,'Each point is a recorded sample from the workout file. The chart keeps up to one sample per minute.');
+  const points=samples.filter(p=>finite(p[key])).map(p=>({time:Date.parse(p.timestamp),recordingId:p.recordingId,value:p[key]*scale,label:shortTime(p.timestamp),tooltip:shortTime(p.timestamp)+' · '+num(p[key]*scale,2)+' '+unit}));
+  return card('Workout recordings',title+' · '+unit+(key==='distanceM'&&activity.recordings?' · per recording':''),`<div class='metric-tabs'>${keys.map(k=>`<button data-workout-signal='${k}' class='${k===key?'active':''}' aria-pressed='${k===key}'>${signals[k][0]}</button>`).join('')}</div>${lineChart(points,{id:'workout-signal',timeSeries:true,color:colors.effort,unit})}`,'Each point is a recorded sample from the workout file. The chart keeps up to one sample per minute.');
  }
  function trainingPanels(data){const {snapshot,selectedDate,selectedSport}=state(),weeks=weeklyVolume(snapshot,selectedDate),categories=categorySummary(snapshot,selectedDate),after=sleepAfterSport(snapshot,selectedSport,selectedDate);return `<div class='section-heading'><h2>Training summary</h2><span class='mini'>Last 28 days</span></div><div class='two-col'><section>${card('Weekly training time','Recorded activity time in four 7-day blocks',barsChart(weeks.map(w=>({label:dateLabel(w.start),value:w.minutes,tooltip:dateLabel(w.start)+'–'+dateLabel(w.end)+' · '+longTime(w.minutes)+' · '+w.sessions+' sessions'})),{id:'weekly-volume',color:colors.effort}),'Volume counts time across all recorded sports. Zero means no workout recorded in that block, not proof of inactivity.')}${loadChart()}${card('Sleep after '+selectedSport,after.afterCount+' nights after this sport',after.sufficient?stats([[hm(after.after),'AFTER '+esc(selectedSport.toUpperCase())],[hm(after.without),'AFTER NO RECORDED WORKOUT']]):`<p class='empty-note'>At least three nights in each group are needed for this comparison. Currently ${after.afterCount} and ${after.withoutCount}.</p>`,after.sufficient?'Based on '+after.afterCount+' vs '+after.withoutCount+' nights. This is an association, not evidence that training caused the difference.':'Your sleep history will make this comparison more useful over time.')}</section><section>${card('Compare your exercise categories','Time, effort and recorded heart rate',`<div class='category-list'>${categories.map(c=>`<button data-sport='${esc(c.type)}' class='category-row'><div><strong>${esc(c.type)}</strong><span>${c.sessions} sessions · ${longTime(c.minutes)}</span></div><div class='category-mini'><b>${num(c.loadPerHour,1)}</b><small>load / hour</small><b>${num(c.averageHr)}</b><small>avg bpm</small></div><div class='slim-track'><i style='width:${c.minutes/Math.max(...categories.map(c=>c.minutes))*100}%;background:${colors.effort}'></i></div></button>`).join('')}</div>`,'Use categories to explore your own patterns. Heart rate and training load do not rank soccer skill, strength, and running performance on a common scale.')}${data.comparison?card('Your comparable-session baseline',data.comparison.matched.count+' earlier sessions within ±20% of the latest duration',stats([[num(data.comparison.matched.averages.loadPer60,1),'TYPICAL LOAD / HOUR'],[num(data.comparison.matched.averages.avgHr)+' bpm','TYPICAL AVERAGE HR']]),'This baseline includes only earlier sessions in the same category. Small samples should be treated cautiously.'):''}</section></div>`;}
  function loadChart(){const rows=historyWindow(),valid=rows.filter(r=>finite(r.acuteLoad)||finite(r.chronicLoad));if(!valid.length)return '';const {selectedDate}=state(),row=current();return card('Training load over time','Garmin’s recent load and longer-term baseline',`<div class='load-status'><strong>${esc((row.trainingStatus||'Recorded load').replaceAll('_',' ').toLowerCase())}</strong>${finite(row.loadRatio)?`<span>${num(row.loadRatio,2)} load ratio · ${esc((row.loadStatus||'').toLowerCase())}</span>`:''}</div><div class='trace-legend'><span><i style='background:${colors.effort}'></i>Acute load</span><span><i style='background:#8998ae'></i>Chronic load</span></div>${lineChart(rows.map(r=>({value:r.acuteLoad,label:dateLabel(r.date),tooltip:dateLabel(r.date)+' · acute '+num(r.acuteLoad)+' / chronic '+num(r.chronicLoad)})),{id:'acute-load',color:colors.effort,unit:'load'})}${lineChart(rows.map(r=>({value:r.chronicLoad,label:dateLabel(r.date),tooltip:dateLabel(r.date)+' · chronic '+num(r.chronicLoad)})),{id:'chronic-load',color:'#8998ae',unit:'load'})}`,'These are Garmin’s imported load calculations. Compare their direction over time; the two charts have their own labeled scales. Export-only metrics retain their recorded dates.');}
  function recoveryPanels(){const row=current(),factors=row.readinessFactors||{},names={sleep:'Last night’s sleep',recovery:'Recovery time',load:'Training load',stress:'Recent stress',hrv:'HRV',sleepHistory:'Recent sleep'};return `<div class='two-col'><section>${Object.keys(factors).length?card('What shapes your readiness','Garmin factor scores · imported '+dateLabel(row.readinessObservedAt),`<div class='factor-list'>${Object.entries(factors).map(([k,v])=>`<div><span>${names[k]}</span><div class='slim-track'><i style='width:${v}%;background:${colors.recovery}'></i></div><b>${num(v)}</b></div>`).join('')}</div>`,'These are Garmin’s recorded factor scores, not the weights used in its readiness formula. Readiness is different from Body Battery.'):''}${temperature(row)}</section><section>${loadChart()}</section></div>`;}
  function stressChart(){const samples=current().stressSeries||[];return samples.length?card('Stress through your day','Recorded Garmin stress · 0–100',lineChart(samples.map(p=>({time:Date.parse(p.timestamp),value:p.value,label:shortTime(p.timestamp),tooltip:shortTime(p.timestamp)+' · '+num(p.value)})),{id:'stress-day',timeSeries:true,color:colors.recovery,min:0,max:100}),'Negative values representing activity, off-wrist time or unavailable measurements are omitted. A daily average can hide these changes.'):'';}
- document.addEventListener('click',event=>{const button=event.target.closest('button');if(button?.dataset.sleepView){sleepTab=button.dataset.sleepView;render();document.getElementById('sleep-view-'+sleepTab)?.focus({preventScroll:true});window.scrollTo(0,0);}if(button?.dataset.sleepTrend){trendSleepKey=button.dataset.sleepTrend;render();document.querySelector('[data-sleep-trend][aria-pressed="true"]')?.focus({preventScroll:true});}if(button?.dataset.workoutSignal){workoutSignal=button.dataset.workoutSignal;render();}if(button?.dataset.nightMetric){nightMetric=button.dataset.nightMetric;render();}});
+ document.addEventListener('click',event=>{const button=event.target.closest('button');if(button?.dataset.sleepPhase){selectedPhase=selectedPhase===button.dataset.sleepPhase?null:button.dataset.sleepPhase;render();document.querySelector('[data-sleep-phase="'+button.dataset.sleepPhase+'"]')?.focus({preventScroll:true});return;}if(button?.dataset.sleepView){sleepTab=button.dataset.sleepView;render();document.getElementById('sleep-view-'+sleepTab)?.focus({preventScroll:true});window.scrollTo(0,0);}if(button?.dataset.sleepTrend){trendSleepKey=button.dataset.sleepTrend;render();document.querySelector('[data-sleep-trend][aria-pressed="true"]')?.focus({preventScroll:true});}if(button?.dataset.workoutSignal){workoutSignal=button.dataset.workoutSignal;render();}if(button?.dataset.nightMetric){nightMetric=button.dataset.nightMetric;render();}});
  return {sleep,workoutOverlay,recordedSignals,trainingPanels,recoveryPanels,stressChart};
 }

@@ -39,3 +39,10 @@ export function energyPoints(snapshot,date) {
   }
   return [...points].sort((a,b)=>a[0]-b[0]).map(([time,value])=>({time,value,timestamp:new Date(time).toISOString()}));
 }
+export function dailyStrain(history,date,weeklyGoal) {
+  const week=intensityWeek(history,date),reading=week.days.find(day=>day.date===date);
+  const target=Number.isFinite(weeklyGoal)&&weeklyGoal>0?Math.round(weeklyGoal/7*10)/10:null;
+  const value=reading?.total??null;
+  const scale=Math.max(target?target*2:0,value||0,1);
+  return {value,target,scale,progress:value===null?null:value/scale*100,marker:target===null?null:target/scale*100};
+}
