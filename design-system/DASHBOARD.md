@@ -1,0 +1,9 @@
+# Dashboard design decisions
+
+The supplied design skill informs touch targets, accessible charts, typography, motion and layout. The visual reference is the WHOOP mobile app. Use its documented graphite background, steel-blue sleep, green recovery and blue activity accents. Teal marks goal progress; direction and units explain every change. Source readings and provenance come from the connected provider.
+
+Home prioritizes three tappable measurements, a continuing outlook, today's sessions, goals and a compact metric list. Health holds longer-term observations. Training holds sport-specific sessions, football and strength comparisons. More groups personal settings, sources and history. Each reading has its own deep link. Preserve focus and position on return. An unavailable measurement needs a date and an honest empty state.
+
+Use system text and the bundled Barlow Semi Condensed numerals. Give controls a 44 CSS-pixel target, allow system zoom and text wrapping, and respect safe-area insets. Use opaque graphite behind text, short press feedback and restrained decorative gradients. Render ring segments as explicit SVG geometry with round caps. Use labels plus color, measured timestamps, visible gaps, exact touch readouts and keyboard alternatives. Display goal lines only for actual personal targets.
+
+Visual research used WHOOP’s interactive Sleep, Train Smarter and Monitor Health demonstrations, its updated Home guide, the mobile navigation guide and supplied phone captures. See [interactive demonstrations](https://www.whoop.com/us/en/how-it-works/), [Home](https://www.whoop.com/us/en/thelocker/the-all-new-whoop-home-screen/), [navigation](https://support.whoop.com/s/article/Navigating-the-WHOOP-Mobile-App?language=en_US) and [the published color palette](https://developer.whoop.com/assets/files/WHOOP%20-%20Brand%20%26%20Design%20Guidelines-bdea3554e94b4ea09e68695b1e8dc8e7.pdf).

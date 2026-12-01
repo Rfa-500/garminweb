@@ -1,7 +1,8 @@
+import {ringGraphic,sparkline,weekRows} from './visuals.js';
 export function ring({value,progress=value,label,color,unit='',rating=''}) {
   const arc=Number.isFinite(progress)?Math.min(100,Math.max(0,progress)):0;
   return `<div class="score-ring" style="--ring-color:${color};--fill:${arc}">
-    <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" class="ring-track"/><circle cx="60" cy="60" r="54" pathLength="100" stroke-dasharray="${arc} 100" class="ring-fill"/></svg>
+    ${ringGraphic(arc,color,6)}
     <div class="ring-center"><span class="ring-wordmark">CIRQA</span><strong>${Number.isFinite(value)?Math.round(value):'—'}<small>${unit}</small></strong><b>${label}</b>${rating?`<span class="ring-rating">${rating}</span>`:''}</div></div>`;
 }
 
@@ -11,7 +12,7 @@ export function createVitals({state,ui}) {
   const fmt=(v,u='',digits=0)=>numeric(v)?num(v,digits)+u:'—';
   const summary=(body,link='insights',label='View insights')=>`<section class="v-coach"><p>${body}</p><button data-page="${link}">${label} ${icon('arrow')}</button></section>`;
   function contributors(rows,caption){
-    return `<div class="v-factors">${rows.map(([glyph,label,value,hint])=>`<div class="v-row">${icon(glyph)}<span>${label}</span><strong>${value}</strong>${hint?`<small>${hint}</small>`:''}</div>`).join('')}<div class="v-foot">${caption}</div></div>`;
+    return `<div class="v-factors">${rows.map(([glyph,label,value,hint,key])=>`<${key?'button':'div'} class="v-row" ${key?`data-metric="${key}"`:''}>${icon(glyph)}<span>${label}</span><strong>${value}</strong>${hint?`<small>${hint}</small>`:''}${key?icon('chevron','v-disclose'):''}</${key?'button':'div'}>`).join('')}<div class="v-foot">${caption}</div></div>`;
   }
   function dateCaption(){
     const {selectedDate}=state();
@@ -23,14 +24,14 @@ export function createVitals({state,ui}) {
     const source=state().snapshot.mode==='demo'?'Demo':(row.sleepScoreSource||(row.sleepObservedAt?'Garmin Connect':'Garmin export'));
     return `<section class="v-score">
       ${ring({value:night.score,label:'Sleep score',color:'#7BA1BB',rating:kind})}
-      <div class="v-source">${dateCaption()} · ${source}${numeric(night.score)?' · out of 100':''}</div>
+      <div class="v-source">${dateCaption()} · ${source}</div>
       ${contributors([
-        ['moon','Time asleep',hm(night.durationMinutes),''],
-        ['target','Sleep goal met',fmt(night.goalPct,'%'),''],
+        ['moon','Time asleep',hm(night.durationMinutes),'','sleepMinutes'],
+        ['target','Of sleep goal',fmt(night.goalPct,'%'),''],
         ['clock','Sleep efficiency',fmt(night.efficiencyPct,'%',1),''],
-        ['activity','Average sleep stress',fmt(metric('sleepStress')),'']
+        ['activity','Average sleep stress',fmt(metric('sleepStress')),'','sleepStress']
       ],`${shortTime(night.start)} – ${shortTime(night.end)} · woke ${dateLabel(state().selectedDate)}`)}
-      ${night.primaryInsight?`<div class="v-coach"><p>${esc(night.primaryInsight.body)}</p><button data-sleep-view="night">Explore your night ${icon('arrow')}</button></div>`:''}
+      ${numeric(night.durationMinutes)&&numeric(state().goals.sleepHours)?`<div class="v-coach"><p><strong>${hm(night.durationMinutes)}</strong> asleep of your ${hm(state().goals.sleepHours*60)} goal.${night.durationMinutes<state().goals.sleepHours*60?` Another ${num(state().goals.sleepHours*60-night.durationMinutes)} min would meet it.`:' You met your sleep goal.'}</p><button data-sleep-view="night">Explore your night ${icon('arrow')}</button></div>`:''}
     </section>`;
   }
   function recovery(){
@@ -40,18 +41,18 @@ export function createVitals({state,ui}) {
     const items=rows.map(([ic,name,key,unit])=>{
       const b=day.health.metrics[key];
       const delta=b?.sufficient&&numeric(b.delta)?`${b.delta>0?'↑':b.delta<0?'↓':'·'} ${num(Math.abs(b.delta),1)}`:'';
-      return [ic,name,fmt(metric(key),unit,key==='respiration'?1:0),delta];
+      return [ic,name,fmt(metric(key),unit,key==='respiration'?1:0),delta,key];
     });
     const insight=day.health.primaryInsight;
     return `${pageTitle('RECOVERY')}<div class="v-detail-grid"><section class="v-score">
-      ${ring({value:usingReadiness?ready:battery,label:usingReadiness?'Training readiness':'Body Battery',color:'#16EC06'})}
-      <div class="v-source">${dateCaption()} · Garmin · out of 100</div>
-      ${contributors(items,'Arrows compare with your median over the previous 28 days.')}
+      ${usingReadiness?ring({value:ready,label:'Training readiness',color:'#16EC06'}):`<div class="recovery-heading">${icon('heart')}<h1>Recovery signals</h1></div>`}
+      <div class="v-source">${dateCaption()}${usingReadiness?' · Garmin · out of 100':''}</div>
+      ${contributors(items,'Change from your previous 28-day median.')}
       ${insight?summary(esc(insight.body)):''}</section>
       <section><div class="v-subhead">Energy & recovery</div>${contributors([
-        ['bolt','Body Battery',fmt(battery),''],['plus','Energy gained',fmt(metric('bodyBatteryCharged'),' pts'),''],['down','Energy used',fmt(metric('bodyBatteryDrained'),' pts'),''],['target','Training readiness',fmt(ready),'']
-      ],'Body Battery tracks energy reserves. Training readiness is Garmin’s separate training assessment.')}
-      ${experience.bodyBatteryChart()}${trendCard({key:'hrv',tabs:false})}</section></div>${deep.recoveryPanels()}`;
+        ['bolt','Body Battery',fmt(battery),'','bodyBattery'],['plus','Energy gained',fmt(metric('bodyBatteryCharged'),' pts'),'','bodyBatteryCharged'],['down','Energy used',fmt(metric('bodyBatteryDrained'),' pts'),'','bodyBatteryDrained']
+      ],'Daily charge and drain recorded by Garmin.')}
+      ${trendCard({key:'hrv',tabs:false})}</section></div>${deep.recoveryPanels()}`;
   }
   const monitors=[['respiration','RESP','lungs'],['pulseOx','SpO₂','drop'],['restingHr','RHR','heart'],['hrv','HRV','activity'],['skinTemperature','TEMP','thermo']];
   function monitorCard(){
@@ -88,8 +89,8 @@ export function createVitals({state,ui}) {
   }
   function health(){
     return `${pageTitle('HEALTH')}<div class="v-detail-grid"><section>${heartPanel()}${monitorCard()}</section><section>
-      <section class="v-monitor"><button class="v-card-head" data-page="stress">Stress monitor ${icon('chevron')}</button><div class="v-stress-preview"><span>High stress<strong>${hm(metric('stressHighMinutes'))} <small>hrs</small></strong></span><span>Daily average<strong>${fmt(metric('stress'))}<small>/100</small></strong></span></div><div class="v-foot">${dateCaption()}</div></section>
-      ${stressComposition()}<button class="v-link" data-page="recovery">${icon('bolt')} Body Battery & readiness ${icon('chevron')}</button><button class="v-link" data-page="patterns">${icon('trend')} Recovery patterns ${icon('chevron')}</button></section></div>`;
+      <section class="v-monitor"><button class="v-card-head" data-page="stress">Stress monitor ${icon('chevron')}</button><div class="v-stress-preview"><span>High stress<strong>${hm(metric('stressHighMinutes'))} <small>hrs</small></strong></span><span>Daily average<strong>${fmt(metric('stress'))}<small>/100</small></strong></span>${sparkline(weekRows(state().snapshot.history,state().selectedDate),'stress','#00f19f')}</div><div class="v-foot">${dateCaption()}</div></section>
+      ${stressComposition()}<button class="v-link" data-page="recovery">${icon('heart')} Recovery signals ${icon('chevron')}</button><button class="v-link" data-page="energy">${icon('bolt')} Body Battery ${icon('chevron')}</button><button class="v-link" data-page="patterns">${icon('trend')} Recovery patterns ${icon('chevron')}</button></section></div>`;
   }
   function healthMonitor(){
     return `${pageTitle('HEALTH MONITOR','health')}<div class="v-detail-grid"><section>${heartPanel()}${monitorCard()}</section><section class="health-grid v-tiles">${monitors.map(([key])=>healthTile(key)).join('')}${healthTile('bodyBattery')}</section></div>`;

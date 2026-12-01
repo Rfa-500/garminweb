@@ -1,7 +1,8 @@
+import {intensityCredit} from '../dist/energy-data.js';
 const list=v=>Array.isArray(v)?v:[];
 const validTime=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
 const numeric=v=>typeof v==='number'&&Number.isFinite(v);
-const metricKeys=['readiness','skinTemperatureAbsolute','skinTemperature','acuteLoad','chronicLoad','loadRatio','sleepScore','sleepMinutes','sleepRespiration','sleepStress','sleepAwakenings','restlessMoments','hrv','restingHr','steps','stress','intensityMinutes','bodyBattery','trainingStatus','loadStatus'];
+const metricKeys=['readiness','skinTemperatureAbsolute','skinTemperature','acuteLoad','chronicLoad','loadRatio','sleepScore','sleepMinutes','sleepRespiration','sleepStress','sleepAwakenings','restlessMoments','hrv','restingHr','steps','stress','intensityMinutes','moderateIntensityMinutes','vigorousIntensityMinutes','garminWeeklyIntensityGoal','bodyBattery','bodyBatteryHigh','bodyBatteryLow','bodyBatteryCharged','bodyBatteryDrained','trainingStatus','loadStatus'];
 const numericRecord=(r,keys)=>Object.fromEntries(keys.filter(k=>numeric(r?.[k])).map(k=>[k,r[k]]));
 export function validateArchive(input){
  if(input?.schemaVersion!==1||input?.source!=='garmin-export')throw Error('This is not a prepared Garmin history import');
@@ -28,7 +29,25 @@ export function mergeArchive(snapshot,input){
  if(!input)return snapshot;
  const archive=validateArchive(input),rows=new Map(snapshot.history.map(r=>[r.date,r]));
  const observed=archive.days.flatMap(d=>[d.observedAt,d.sleepEnd,d.readinessObservedAt,d.statusObservedAt,d.loadObservedAt,d.skinObservedAt]).filter(t=>validTime(t)&&t<=snapshot.generatedAt).sort().at(-1);if(observed&&observed>snapshot.dataThrough)snapshot.dataThrough=observed;
- for(const day of archive.days){const live=rows.get(day.date)||{date:day.date};const merged={...day,...Object.fromEntries(Object.entries(live).filter(([,v])=>v!==null&&v!==undefined))};for(const k of ['sleepTimeline','sleepScores','readinessFactors','sleepHeartRate','sleepHrv','sleepBreathing','stressSeries'])merged[k]=day[k];rows.set(day.date,merged);}
+ for(const day of archive.days){
+  const live=rows.get(day.date)||{date:day.date};
+  const merged={...day,...Object.fromEntries(Object.entries(live).filter(([,v])=>v!==null&&v!==undefined))};
+  const available=r=>intensityCredit(r.moderateIntensityMinutes,r.vigorousIntensityMinutes,r.intensityMinutes)!=null;
+  const credit=available(live)?live:available(day)?day:null;
+  if(credit){
+   const split=intensityCredit(credit.moderateIntensityMinutes,credit.vigorousIntensityMinutes)!=null;
+   merged.moderateIntensityMinutes=split?credit.moderateIntensityMinutes:null;
+   merged.vigorousIntensityMinutes=split?credit.vigorousIntensityMinutes:null;
+   merged.intensityMinutes=intensityCredit(credit.moderateIntensityMinutes,credit.vigorousIntensityMinutes,credit.intensityMinutes);
+   merged.intensityObservedAt=credit.intensityObservedAt||credit.observedAt||null;
+  }else{
+   // Neither source had a complete pair. Never synthesize one across sources.
+   merged.moderateIntensityMinutes=null;merged.vigorousIntensityMinutes=null;merged.intensityMinutes=null;
+  }
+  if(live.bodyBattery==null&&numeric(day.bodyBattery))merged.bodyBatteryObservedAt=day.observedAt||null;
+  for(const k of ['sleepTimeline','sleepScores','readinessFactors','sleepHeartRate','sleepHrv','sleepBreathing','stressSeries'])merged[k]=day[k];
+  rows.set(day.date,merged);
+ }
  snapshot.history=[...rows.values()].sort((a,b)=>a.date.localeCompare(b.date));
  for(const imported of archive.activities){let a=snapshot.activities.find(a=>a.id===imported.id||a.date===imported.date);if(!a){a={...imported,source:'garmin-export',zones:[],splits:[],benefit:'Not provided',endAt:imported.durationSec?new Date(Date.parse(imported.date)+imported.durationSec*1000).toISOString():null};snapshot.activities.push(a);}if(imported.heartRateSamples.length){a.heartRateSamples=imported.heartRateSamples;a.heartRateSource='garmin-fit-export';}a.recordSamples=imported.recordSamples;}
  snapshot.activities.sort((a,b)=>b.date.localeCompare(a.date));

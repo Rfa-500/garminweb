@@ -35,8 +35,10 @@ export function enhanceCharts(root) {
     const guides = document.createElementNS(svgNS,'g');
     guides.setAttribute('class','scrub-guide');
     guides.setAttribute('aria-hidden','true');
-    guides.innerHTML = '<line/><circle r="4.3"/>';
-    const [line,dot] = guides.children;
+    const line = document.createElementNS(svgNS,'line');
+    const dot = document.createElementNS(svgNS,'circle');
+    dot.setAttribute('r','4.3');
+    guides.append(line,dot);
     svg.append(guides);
     svg.classList.add('scrub-chart');
     svg.setAttribute('tabindex','0');
@@ -53,12 +55,16 @@ export function enhanceCharts(root) {
     const back=button('Previous chart reading','‹'), next=button('Next chart reading','›');
     const value = document.createElement('span');
     value.className='scrub-value';
+    const announcement = document.createElement('span');
+    announcement.className='chart-announcement';
+    announcement.setAttribute('role','status');
+    announcement.setAttribute('aria-atomic','true');
     panel.append(back,value,next);
     readout.replaceChildren(panel);
     const caption=document.createElement('span');
     caption.className='scrub-caption';
     caption.textContent=points.length===1?'One recorded reading':'Tap or slide to explore';
-    readout.append(caption);
+    readout.append(caption,announcement);
     let selected=-1;
     function select(index) {
       index=Math.max(0,Math.min(points.length-1,index));
@@ -77,29 +83,41 @@ export function enhanceCharts(root) {
     }
     select(points.length-1);
     function step(amount) {select(selected+amount);}
-    back.addEventListener('click',()=>step(-1));next.addEventListener('click',()=>step(1));
+    function stepButton(amount) {
+      step(amount);
+      announcement.textContent=value.textContent;
+    }
+    back.addEventListener('click',()=>stepButton(-1));next.addEventListener('click',()=>stepButton(1));
     svg.addEventListener('keydown',event=>{
       const keys={ArrowLeft:-1,ArrowRight:1,ArrowDown:-1,ArrowUp:1,Home:-points.length,End:points.length};
       if (Object.hasOwn(keys,event.key)) {event.preventDefault();step(keys[event.key]);}
     });
-    function inspect(event) {
-      const ctm=svg.getScreenCTM();
+    function inspect(event,ctm=svg.getScreenCTM()) {
       if (!ctm) return;
-      const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(ctm.inverse());
+      const screenPoint=svg.createSVGPoint();
+      screenPoint.x=event.clientX;screenPoint.y=event.clientY;
+      const p=screenPoint.matrixTransform(ctm.inverse());
       select(nearestReading(points,p.x,p.y,id==='schedule'?'rows':id==='compare-hr'?'overlay':'time'));
     }
     let gesture=null;
     svg.addEventListener('pointerdown',event=>{
       if (!event.isPrimary || event.button!==0) return;
-      gesture={id:event.pointerId,x:event.clientX,y:event.clientY};
-      svg.setPointerCapture(event.pointerId);
-      if (event.pointerType==='mouse') inspect(event);
+      gesture={id:event.pointerId,x:event.clientX,y:event.clientY,matrix:svg.getScreenCTM(),axis:null};
+      if (typeof svg.setPointerCapture==='function' && svg.hasPointerCapture?.(event.pointerId)===false) {
+        try {svg.setPointerCapture(event.pointerId);} catch { /* The browser may already be handling a page gesture. */ }
+      }
+      if (event.pointerType==='mouse') inspect(event,gesture.matrix);
     });
     svg.addEventListener('pointermove',event=>{
       if (!event.isPrimary) return;
-      if (event.pointerType==='mouse' || (gesture?.id===event.pointerId && Math.abs(event.clientX-gesture.x)>Math.abs(event.clientY-gesture.y))) inspect(event);
+      if(event.pointerType==='mouse') {inspect(event,gesture?.matrix);return;}
+      if(gesture?.id!==event.pointerId)return;
+      const dx=Math.abs(event.clientX-gesture.x),dy=Math.abs(event.clientY-gesture.y);
+      if(!gesture.axis&&Math.max(dx,dy)>=5)gesture.axis=dx>=dy?'x':'y';
+      if(gesture.axis==='x')inspect(event,gesture.matrix);
     });
-    svg.addEventListener('pointerup',event=>{if(gesture?.id===event.pointerId){inspect(event);gesture=null;}});
+    svg.addEventListener('pointerup',event=>{if(gesture?.id===event.pointerId){if(gesture.axis!=='y')inspect(event,gesture.matrix);gesture=null;}});
+    svg.addEventListener('pointercancel',()=>{gesture=null;});
     svg.addEventListener('lostpointercapture',()=>{gesture=null;});
   }
 }

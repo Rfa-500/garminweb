@@ -3,9 +3,17 @@ const finite=v=>typeof v==='number'&&Number.isFinite(v);
 const average=xs=>xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;
 const shift=(date,n)=>new Date(Date.parse(date+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
 export function sleepValue(row,key){
- if(key==='efficiency')return row.sleepMinutes!=null&&row.sleepStart&&row.sleepEnd?row.sleepMinutes/((Date.parse(row.sleepEnd)-Date.parse(row.sleepStart))/60000)*100:null;
- if(key==='deepRemMinutes')return row.sleepStages?row.sleepStages.deep+row.sleepStages.rem:null;
- if(key==='deepRemPct')return row.sleepStages&&row.sleepMinutes>0?(row.sleepStages.deep+row.sleepStages.rem)/row.sleepMinutes*100:null;
+ if(key==='efficiency'){
+  const inBed=(Date.parse(row.sleepEnd)-Date.parse(row.sleepStart))/60000;
+  return finite(row.sleepMinutes)&&row.sleepMinutes>=0&&inBed>0&&row.sleepMinutes<=inBed+1?Math.min(100,100*row.sleepMinutes/inBed):null;
+ }
+ if(key==='deepRemMinutes'||key==='deepRemPct'){
+  const deep=row.sleepStages?.deep,rem=row.sleepStages?.rem;
+  if(!finite(deep)||!finite(rem)||deep<0||rem<0)return null;
+  const minutes=deep+rem;
+  if(key==='deepRemMinutes')return minutes;
+  return row.sleepMinutes>0&&minutes<=row.sleepMinutes+1?Math.min(100,100*minutes/row.sleepMinutes):null;
+ }
  return finite(row[key])?row[key]:null;
 }
 export function periodComparison(snapshot,date,days,key){

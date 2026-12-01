@@ -4,6 +4,7 @@ import {unzipSync} from 'fflate';
 import {Decoder,Stream,Utils} from '@garmin/fitsdk';
 import {garminGmtTimestamp} from '../integration/normalize.mjs';
 import {validateArchive} from '../integration/archive.mjs';
+import {intensityCredit} from '../dist/energy-data.js';
 const input=process.argv[2];if(!input)throw Error('Usage: node scripts/import-history.mjs path/to/Garmin.zip');
 const zipped=unzipSync(await readFile(input));
 const json=fragment=>{const key=Object.keys(zipped).find(k=>k.includes(fragment)&&k.endsWith('.json'));return key?JSON.parse(new TextDecoder().decode(zipped[key])):[];};
@@ -16,7 +17,14 @@ for(const s of sleeps){const d=day(s.calendarDate);Object.assign(d,{sleepStart:i
 for(const r of json('TrainingReadinessDTO').sort((a,b)=>String(a.timestamp).localeCompare(String(b.timestamp))))if(finite(r.score)&&r.score>=0&&r.score<=100){const d=day(r.calendarDate);Object.assign(d,{readiness:r.score,readinessObservedAt:iso(r.timestamp),acuteLoad:r.acuteLoad,readinessFactors:{sleep:r.sleepScoreFactorPercent,recovery:r.recoveryTimeFactorPercent,load:r.acwrFactorPercent,stress:r.stressHistoryFactorPercent,hrv:r.hrvFactorPercent,sleepHistory:r.sleepHistoryFactorPercent}});}
 for(const r of json('TrainingHistory_').sort((a,b)=>String(a.timestamp).localeCompare(String(b.timestamp))))if(r.trainingStatus&&r.trainingStatus!=='NO_STATUS')Object.assign(day(r.calendarDate),{trainingStatus:r.trainingStatus,statusObservedAt:iso(r.timestamp)});
 for(const r of json('MetricsAcuteTrainingLoad').sort((a,b)=>a.timestamp-b.timestamp)){const d=day(new Date(r.calendarDate).toISOString().slice(0,10));Object.assign(d,{acuteLoad:r.dailyTrainingLoadAcute,chronicLoad:r.dailyTrainingLoadChronic,loadRatio:r.dailyAcuteChronicWorkloadRatio,loadStatus:r.acwrStatus,loadObservedAt:iso(r.timestamp)});}
-for(const r of json('UDSFile'))if(r.calendarDate){const d=day(r.calendarDate),stress=r.allDayStress?.aggregatorList?.find(x=>x.type==='TOTAL');Object.assign(d,{observedAt:iso(r.wellnessEndTimeGmt),steps:r.totalSteps,restingHr:r.restingHeartRate,stress:stress?.averageStressLevel,intensityMinutes:r.moderateIntensityMinutes+2*r.vigorousIntensityMinutes,bodyBattery:r.bodyBattery?.bodyBatteryStatList?.find(x=>x.bodyBatteryStatType==='MOSTRECENT')?.statsValue});}
+for(const r of json('UDSFile'))if(r.calendarDate){
+ const d=day(r.calendarDate),stress=r.allDayStress?.aggregatorList?.find(x=>x.type==='TOTAL');
+ const b=r.bodyBattery,stat=type=>b?.bodyBatteryStatList?.find(x=>x.bodyBatteryStatType===type)?.statsValue;
+ Object.assign(d,{observedAt:iso(r.wellnessEndTimeGmt),steps:r.totalSteps,restingHr:r.restingHeartRate,stress:stress?.averageStressLevel,
+  intensityMinutes:intensityCredit(r.moderateIntensityMinutes,r.vigorousIntensityMinutes),
+  moderateIntensityMinutes:r.moderateIntensityMinutes,vigorousIntensityMinutes:r.vigorousIntensityMinutes,garminWeeklyIntensityGoal:r.userIntensityMinutesGoal,
+  bodyBattery:stat('MOSTRECENT'),bodyBatteryHigh:stat('HIGHEST'),bodyBatteryLow:stat('LOWEST'),bodyBatteryCharged:b?.chargedValue,bodyBatteryDrained:b?.drainedValue});
+}
 let base;try{base=JSON.parse(await readFile(new URL('../.local/snapshot.json',import.meta.url),'utf8'));}catch{base={activities:[]};}
 const summaries=json('summarizedActivities').flatMap(r=>r.summarizedActivitiesExport||[]),activities=summaries.map(r=>{const a=base.activities.find(a=>a.id==='garmin-'+r.activityId);return a?{...a,heartRateSamples:[],recordSamples:[]}:{id:'garmin-'+r.activityId,date:iso(r.startTimeGmt),durationSec:r.duration/1000,name:r.name,type:r.activityType==='running'?'Run':r.activityType.replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase()),sportKey:r.activityType};});
 const fits=unzipSync(zipped[Object.keys(zipped).find(k=>k.includes('UploadedFiles_0'))]);

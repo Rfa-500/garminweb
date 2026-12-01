@@ -1,3 +1,4 @@
+import {intensityWeek} from './energy-data.js';
 // Deterministic, source-based analysis. No proprietary WHOOP score is estimated.
 const finite = value => typeof value === 'number' && Number.isFinite(value) ? value : null;
 const round = (value, digits = 1) => finite(value) == null ? null : Number(value.toFixed(digits));
@@ -166,7 +167,7 @@ export function sleepAnalysis(snapshot, goals, date) {
   const stages = row.sleepStages || (latestSleepMatches ? snapshot.sleep.stages : null);
   const durationMinutes = metricOn(snapshot, 'sleepMinutes', day), score = metricOn(snapshot, 'sleepScore', day), targetMinutes = finite(goals?.sleepHours) != null ? goals.sleepHours * 60 : null;
   const inBed = start && end && Date.parse(end) > Date.parse(start) ? (Date.parse(end) - Date.parse(start)) / 60000 : null;
-  const efficiency = durationMinutes != null && inBed > 0 && durationMinutes <= inBed + 1 ? durationMinutes / inBed * 100 : null;
+  const efficiency = durationMinutes != null && inBed > 0 && durationMinutes <= inBed + 1 ? Math.min(100,durationMinutes / inBed * 100) : null;
   const baseline = healthBaselines(snapshot, day).metrics.sleepMinutes;
   const history = list(snapshot.history).filter(r => r.date >= shift(day, -6) && r.date <= day);
   const timing = timeSpread(history.map(r => clockMinute(r.sleepStart, snapshot.timezone)));
@@ -188,8 +189,9 @@ export function analyzeDay(snapshot, goals, date) {
   const featuredActivity = earlier.find(a => a.type === featuredSport) || null;
   const featuredComparison = featuredActivity ? compareActivities(snapshot, featuredActivity.id) : null;
   const weekday = new Date(`${day}T12:00:00Z`).getUTCDay(), weekStart = shift(day, -((weekday + 6) % 7));
-  const weekRows = history.filter(r => r.date >= weekStart && r.date <= day), weekActivities = earlier.filter(a => localDate(a.date, snapshot.timezone) >= weekStart);
-  const week = { startDate: weekStart, endDate: day, sessions: weekActivities.length, sessionTarget: finite(goals?.workoutsPerWeek), intensityMinutes: round(total(weekRows.map(r => r.intensityMinutes))), intensityTarget: finite(goals?.weeklyIntensityMinutes) ?? 150, distanceKm: round(total(weekActivities.map(a => a.distanceKm))), distanceTarget: finite(goals?.weeklyDistanceKm), observedDays: weekRows.filter(r => finite(r.intensityMinutes) != null).length, calendarDays: ((Date.parse(day) - Date.parse(weekStart)) / 86400000) + 1, latestDayPartial: day === sourceDay, sessionProgressPct: finite(goals?.workoutsPerWeek) > 0 ? round(weekActivities.length / goals.workoutsPerWeek * 100) : null };
+  const credits = intensityWeek(history,day);
+  const weekActivities = earlier.filter(a => localDate(a.date, snapshot.timezone) >= weekStart);
+  const week = { startDate: weekStart, endDate: day, sessions: weekActivities.length, sessionTarget: finite(goals?.workoutsPerWeek), intensityMinutes: credits.total, intensityTarget: finite(goals?.weeklyIntensityMinutes) ?? 150, distanceKm: round(total(weekActivities.map(a => a.distanceKm))), distanceTarget: finite(goals?.weeklyDistanceKm), observedDays: credits.observed, calendarDays: ((Date.parse(day) - Date.parse(weekStart)) / 86400000) + 1, latestDayPartial: day === sourceDay, sessionProgressPct: finite(goals?.workoutsPerWeek) > 0 ? round(weekActivities.length / goals.workoutsPerWeek * 100) : null };
   const health = healthBaselines(snapshot, day), sleep = sleepAnalysis(snapshot, goals, day);
   const insights = [...(featuredComparison?.insights || []).slice(0, 2), ...health.insights.slice(0, 1), ...sleep.insights.slice(0, 1)];
   return { date: day, day: row, activities, latestActivity: earlier[0] || null, featuredSport, featuredActivity, featuredComparison, health, sleep, week, insights, primaryInsight: insights[0] || null, metrics: Object.fromEntries(['readiness','bodyBattery','sleepMinutes','sleepScore','intensityMinutes','steps','calories','hrv','restingHr','respiration','stress'].map(key => [key, metricOn(snapshot, key, day)])), sourceDay, isLatestDay: day === sourceDay, availableDates: history.map(r => r.date).filter(validDay).sort() };

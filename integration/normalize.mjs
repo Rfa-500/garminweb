@@ -1,4 +1,6 @@
 import {mergeArchive} from './archive.mjs';
+import {batteryReadings} from './energy-reports.mjs';
+import {intensityCredit,intensityWeek} from '../dist/energy-data.js';
 import { randomUUID } from 'node:crypto';
 import { validateGoals, validateSnapshot } from '../dist/data.js';
 
@@ -29,9 +31,10 @@ export function garminGmtTimestamp(value) {
   return Number.isFinite(date.getTime()) ? date.toISOString() : null;
 }
 
+const dateFormatters=new Map();
 function localDay(iso, timezone) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(iso)).map(part => [part.type, part.value]));
-  return `${parts.year}-${parts.month}-${parts.day}`;
+  if(!dateFormatters.has(timezone))dateFormatters.set(timezone,new Intl.DateTimeFormat('en-CA',{timeZone:timezone,year:'numeric',month:'2-digit',day:'2-digit'}));
+  return dateFormatters.get(timezone).format(new Date(iso));
 }
 function daysBetween(start, end) {
   if (!calendar(start) || !calendar(end) || start > end) throw Error('Invalid source date range');
@@ -44,7 +47,7 @@ const sleepTime = row => garminGmtTimestamp(row?.sleepEndTimestampGMT);
 const intensity = row => {
   const moderate = finite(row?.intensityMinutes?.moderate);
   const vigorous = finite(row?.intensityMinutes?.vigorous);
-  return moderate == null || vigorous == null ? null : moderate + 2 * vigorous;
+  return intensityCredit(moderate,vigorous);
 };
 
 function normalizedSleepRecord(row) {
@@ -130,7 +133,16 @@ export function normalizeGarmin(raw, goals = liveDefaultGoals, options = {}) {
   new Intl.DateTimeFormat('en', { timeZone: timezone }).format();
   const generatedAt = new Date(options.now || Date.now()).toISOString();
   const days = daysBetween(raw.startDate, raw.endDate);
-  const daily = array(raw.daily?.data).filter(row => calendar(row?.calendarDate)).sort((a, b) => a.calendarDate.localeCompare(b.calendarDate));
+  const dailyRows=new Map();
+  for(const row of array(raw.daily?.data)) {
+    if(!calendar(row?.calendarDate))continue;
+    const old=dailyRows.get(row.calendarDate);
+    if(!old||(dailyTime(row)||'')>=(dailyTime(old)||''))dailyRows.set(row.calendarDate,row);
+  }
+  const daily=[...dailyRows.values()].sort((a,b)=>a.calendarDate.localeCompare(b.calendarDate));
+  const batterySamples=new Map(array(raw.bodyBatteryDays).flatMap(batteryReadings));
+  const bodyBatterySeries=[...batterySamples].filter(([t])=>t<=Date.parse(generatedAt))
+    .sort((a,b)=>a[0]-b[0]).map(([t,value])=>({timestamp:new Date(t).toISOString(),value}));
   const sleepRows = [...array(raw.sleepHistory), ...(raw.sleep ? [raw.sleep] : [])].filter(row => calendar(row?.calendarDate));
   const sleepByDate = new Map(sleepRows.map(row => [row.calendarDate, row]));
   const sleep = [...sleepByDate.values()].filter(row => sleepTime(row)).sort((a, b) => sleepTime(a).localeCompare(sleepTime(b))).at(-1);
@@ -146,7 +158,7 @@ export function normalizeGarmin(raw, goals = liveDefaultGoals, options = {}) {
     ...hrvRows.map(row => garminGmtTimestamp(row?.createTimeStamp)),
     garminGmtTimestamp(raw.hrv?.endTimestampGMT),
     ...activities.flatMap(activity => [activity.date, activity.endAt]),
-    ...heartRateSeries.map(point => point.timestamp)
+    ...heartRateSeries.map(point => point.timestamp),bodyBatterySeries.at(-1)?.timestamp
   ].filter(Boolean);
   if (!sourceTimes.length) throw Error('No valid source observation timestamp; keep the prior snapshot');
   const dataThrough = sourceTimes.sort().at(-1);
@@ -160,21 +172,16 @@ export function normalizeGarmin(raw, goals = liveDefaultGoals, options = {}) {
     const valid = typeof value === 'string' ? (value.trim() || null) : finite(value, ...limits);
     return valid != null && observedAt ? { value: valid, unit, status: 'available', source: SOURCE, observedAt, sourceField } : unavailable(unit, `No valid recorded ${sourceField} value in this import.`);
   };
-  const weekEnd = localDay(dataThrough, timezone);
-  const weekday = new Date(`${weekEnd}T12:00:00Z`).getUTCDay();
-  const weekStart = new Date(Date.parse(weekEnd) - ((weekday + 6) % 7) * 86400000).toISOString().slice(0, 10);
-  const weekRows = daily.filter(row => row.calendarDate >= weekStart && row.calendarDate <= weekEnd && intensity(row) != null);
-  const weekIntensity = weekRows.length ? weekRows.reduce((total, row) => total + intensity(row), 0) : null;
   const latestVo2 = activities.find(activity => activity.vo2max != null);
   const latestBenefit = activities.find(activity => activity.benefit !== 'Not provided');
   const metrics = {
     readiness: unavailable('/100', 'No verified training-readiness field is exposed by the imported Personal API endpoints.'),
     sleepMinutes: metric(finite(sleep?.sleepTimeSeconds) == null ? null : round(sleep.sleepTimeSeconds / 60), 'min', observedSleep, 'DailySleepDTO.sleepTimeSeconds'),
     sleepScore: metric(sleep?.sleepScores?.overall?.value, '/100', observedSleep, 'DailySleepDTO.sleepScores.overall.value', [0, 100]),
-    intensityMinutes: metric(intensity(latest), 'min', observedDaily, 'intensityMinutes.moderate + 2 × vigorous', [0, 2880]),
+    intensityMinutes: metric(intensity(latest), 'min', garminGmtTimestamp(latest?.intensityObservedAt)||observedDaily, 'intensityMinutes.moderate + 2 × vigorous', [0, 2880]),
     hrv: metric(hrv?.lastNightAvg, 'ms', observedHrv, 'HrvSummaryDTO.lastNightAvg', [0, 1000]),
     restingHr: metric(latest?.heartRate?.restingValue, 'bpm', observedDaily, 'heartRate.restingValue', [1, 300]),
-    bodyBattery: metric(latest?.bodyBattery?.latestValue, '/100', observedDaily, 'bodyBattery.latestValue', [0, 100]),
+    bodyBattery: metric(latest?.bodyBattery?.latestValue, '/100', garminGmtTimestamp(latest?.bodyBatteryObservedAt)||observedDaily, 'bodyBattery.latestValue', [5, 100]),
     stress: metric(latest?.stress?.avgLevel, '/100', observedDaily, 'stress.avgLevel', [0, 100]),
     respiration: metric(latest?.respiration?.avgValue, 'brpm', observedDaily, 'respiration.avgValue', [0, 100]),
     pulseOx: finite(raw.pulseOxDay?.averageSpO2,1,100)!=null?metric(raw.pulseOxDay.averageSpO2,'%',garminGmtTimestamp(raw.pulseOxDay.endTimestampGMT),'DailySpO2AndAcclimationDTO.averageSpO2',[1,100]):metric(latest?.pulseOx?.avgValue, '%', observedDaily, 'pulseOx.avgValue', [1, 100]),
@@ -189,7 +196,7 @@ export function normalizeGarmin(raw, goals = liveDefaultGoals, options = {}) {
     sleepNeedMinutes: unavailable('min', 'sleepNeed.actual is present only when supplied, but its unit is not verified in the inspected Swagger; the raw field stays private.'),
     workoutBenefit: metric(latestBenefit?.benefit, '', latestBenefit?.endAt || latestBenefit?.date, 'SummarizedActivityDTO.trainingEffectLabel'),
     heartRate: heartRateSeries.length ? metric(heartRateSeries.at(-1).bpm, 'bpm', heartRateSeries.at(-1).timestamp, 'DailyHeartRateDTO.heartRateValues (latest recorded sample)', [1, 300]) : unavailable('bpm', 'No timestamped heart-rate samples imported; daily min/max/resting values are not a current reading.'),
-    weeklyIntensityMinutes: { ...metric(weekIntensity, 'min', observedDaily, 'sum of daily moderate + 2 × vigorous in current local week', [0, 20160]), calculation: 'Sum of reported moderate minutes plus twice reported vigorous minutes', sampleDays: weekRows.length }
+    weeklyIntensityMinutes: unavailable('min','No recorded intensity minutes this week.')
   };
   // Explicit source fields only. No age-predicted HR zones or estimated scores.
   for(const [key,value,unit,field,limits] of [
@@ -224,12 +231,16 @@ export function normalizeGarmin(raw, goals = liveDefaultGoals, options = {}) {
     const hrvObservedAt = garminGmtTimestamp(nightHrv?.createTimeStamp);
     return {
       date, readiness: null, source: SOURCE, observedAt, sleepObservedAt, hrvObservedAt,
-      bodyBattery: observedAt ? finite(day?.bodyBattery?.latestValue, 0, 100) : null,
+      bodyBattery: observedAt ? finite(day?.bodyBattery?.latestValue, 5, 100) : null,
+      bodyBatteryObservedAt:garminGmtTimestamp(day?.bodyBatteryObservedAt),
+      intensityObservedAt:garminGmtTimestamp(day?.intensityObservedAt),
       bodyBatteryHigh: observedAt ? finite(day?.bodyBattery?.maxValue, 0, 100) : null,
       bodyBatteryLow: observedAt ? finite(day?.bodyBattery?.minValue, 0, 100) : null,
       bodyBatteryCharged: observedAt ? finite(day?.bodyBattery?.chargedValue, 0, 200) : null,
       bodyBatteryDrained: observedAt ? finite(day?.bodyBattery?.drainedValue, 0, 200) : null,
       restingHr: observedAt ? finite(day?.heartRate?.restingValue, 1, 300) : null,
+      minHr: observedAt ? finite(day?.heartRate?.minValue, 1, 300) : null,
+      maxHr: observedAt ? finite(day?.heartRate?.maxValue, 1, 300) : null,
       hrv: hrvObservedAt ? finite(nightHrv?.lastNightAvg, 0, 1000) : null,
       hrvStatus: hrvObservedAt ? text(nightHrv?.status) || null : null,
       hrvBaselineLow: hrvObservedAt ? finite(nightHrv?.baseline?.balancedLow, 0, 1000) : null,
@@ -244,13 +255,17 @@ export function normalizeGarmin(raw, goals = liveDefaultGoals, options = {}) {
       pulseOx: observedAt ? finite(day?.pulseOx?.avgValue, 1, 100) : null,
       respiration: observedAt ? finite(day?.respiration?.avgValue, 0, 100) : null,
       steps: observedAt ? finite(day?.movement?.steps?.value, 0, 200000) : null,
+      stepsGoal: observedAt ? finite(day?.movement?.steps?.goal, 0, 200000) : null,
       calories: observedAt ? finite(day?.calories?.burnedTotal, 0, 30000) : null,
       moderateIntensityMinutes: observedAt ? finite(day?.intensityMinutes?.moderate, 0, 1440) : null,
       vigorousIntensityMinutes: observedAt ? finite(day?.intensityMinutes?.vigorous, 0, 1440) : null,
+      garminWeeklyIntensityGoal: observedAt ? finite(day?.intensityMinutes?.goal,1,20160) : null,
       intensityMinutes: observedAt ? intensity(day) : null,
       distanceKm: distances.length ? round(distances.reduce((a, b) => a + b, 0), 3) : null,
       activeCalories:observedAt?finite(day?.calories?.burnedActive):null,
+      restingCalories:observedAt?finite(day?.calories?.burnedResting,0,30000):null,
       hydrationMl:observedAt?finite(day?.hydration?.consumedInMl):null,
+      hydrationGoalMl:observedAt?finite(day?.hydration?.goalInMl,0,30000):null,
       stressRestMinutes:observedAt&&finite(day?.stress?.restDurationInMillis)!=null?round(day.stress.restDurationInMillis/60000):null,
       stressLowMinutes:observedAt&&finite(day?.stress?.lowStressDurationInMillis)!=null?round(day.stress.lowStressDurationInMillis/60000):null,
       stressMediumMinutes:observedAt&&finite(day?.stress?.mediumStressDurationInMillis)!=null?round(day.stress.mediumStressDurationInMillis/60000):null,
@@ -259,6 +274,7 @@ export function normalizeGarmin(raw, goals = liveDefaultGoals, options = {}) {
       sleepRespiration:sleepObservedAt?finite(night?.averageRespirationValue,1,100):null,
       sleepPulseOx:sleepObservedAt?finite(night?.averageSpO2Value,1,100):null,
       sleepStress:sleepObservedAt?finite(night?.avgSleepStress,0,100):null,
+      awakeCount:sleepObservedAt?finite(night?.awakeCount,0,1000):null,
       napMinutes:sleepObservedAt&&finite(night?.napTimeSeconds)!=null?round(night.napTimeSeconds/60):null
     };
   });
@@ -291,15 +307,29 @@ export function normalizeGarmin(raw, goals = liveDefaultGoals, options = {}) {
   // A single imported profile can be presented directly. Multiple sport-specific
   // profiles must be selected by sport, not collapsed to an invented average.
   snapshot.zoneBoundaries = zoneProfiles.length === 1 ? zoneProfiles[0].floors : [];
-  snapshot.bodyBatterySeries=array(raw.bodyBatteryDays).flatMap(report=>{
-    const descriptors=array(report.bodyBatteryValueDescriptorDTOList);
-    const ti=descriptors.find(d=>d.bodyBatteryValueDescriptorKey==='timestamp')?.bodyBatteryValueDescriptorIndex;
-    const vi=descriptors.find(d=>d.bodyBatteryValueDescriptorKey==='bodyBatteryLevel')?.bodyBatteryValueDescriptorIndex;
-    if(!Number.isInteger(ti)||!Number.isInteger(vi))return [];
-    return array(report.bodyBatteryValuesArray).map(r=>({timestamp:garminGmtTimestamp(r[ti]),value:finite(r[vi],0,100)})).filter(p=>p.timestamp&&p.timestamp<=dataThrough&&p.value!=null);
-  }).sort((a,b)=>a.timestamp.localeCompare(b.timestamp));
+  snapshot.bodyBatterySeries=bodyBatterySeries;
   snapshot.coverage.earliestWorkout=activities.at(-1)?.date||null;
   snapshot.coverage.activityHistory='All activities returned by the Personal API, retained across refreshes';
   snapshot.coverage.documentedUnavailable=['readiness','trainingStatus','recoveryHours','skinTemperature'];
-  return validateSnapshot(mergeArchive(snapshot,raw.archive));
+  mergeArchive(snapshot,raw.archive);
+  const rows=new Map(snapshot.history.map(row=>[row.date,row]));
+  for(const point of bodyBatterySeries) {
+    const date=localDay(point.timestamp,timezone);
+    const row=rows.get(date)||{date,source:SOURCE};
+    if(row.bodyBattery==null||point.timestamp>=(row.bodyBatteryObservedAt||row.observedAt||'')){
+      row.bodyBattery=point.value;row.bodyBatteryObservedAt=point.timestamp;
+    }
+    rows.set(date,row);
+  }
+  snapshot.history=[...rows.values()].sort((a,b)=>a.date.localeCompare(b.date));
+  const latestPoint=bodyBatterySeries.at(-1);
+  if(latestPoint&&latestPoint.timestamp>=(metrics.bodyBattery.observedAt||'')) {
+    metrics.bodyBattery=metric(latestPoint.value,'/100',latestPoint.timestamp,'bodyBatteryLevel',[5,100]);
+  }
+  const week=intensityWeek(snapshot.history,localDay(snapshot.dataThrough,timezone));
+  const stamp=snapshot.history.filter(r=>r.date>=week.start&&r.date<=week.through&&intensityCredit(r.moderateIntensityMinutes,r.vigorousIntensityMinutes,r.intensityMinutes)!=null)
+    .map(r=>r.intensityObservedAt||r.observedAt).filter(t=>t&&t<=snapshot.dataThrough).sort().at(-1);
+  metrics.weeklyIntensityMinutes={...metric(week.total,'min',stamp,'Daily Garmin intensity minutes, Monday to selected date',[0,20160]),
+    calculation:'Moderate minutes + 2 × vigorous minutes; saved credits used once when the split is unavailable',sampleDays:week.observed};
+  return validateSnapshot(snapshot);
 }

@@ -1,3 +1,5 @@
+import {ringGraphic} from './visuals.js';
+
 export function sessionObservation(c, key) {
   if (!c.previous) return '';
   const d=c.deltas;
@@ -30,6 +32,14 @@ export function trainingMetrics(c) {
 export function nextFocus(c, goals) {
   const {current, currentStats: s, matched} = c;
   const sport = current.type.toLowerCase();
+  if (sport === 'strength') {
+    if (!c.previous) return ['Start a lift log', 'For one lift, record the exercise, weight and reps. Compare that lift when it comes up again.'];
+    const earlier=c.previousStats;
+    const measured=Number.isFinite(s.durationMinutes)&&Number.isFinite(earlier?.durationMinutes)
+      ? `You logged ${Math.round(s.durationMinutes)} min versus ${Math.round(earlier.durationMinutes)} min last time. `
+      : '';
+    return ['Compare one lift', measured+'Track weight and reps for the same exercise to see whether your strength is progressing.'];
+  }
   if (!c.previous) return ['Build your baseline', `Record your next ${sport} session with the same activity profile so you can compare the two.`];
   if (Number.isFinite(s.paceSecondsPerKm) && goals.targetKind === '5k-time' && current.type === 'Run' && Math.abs(s.distanceKm - 5) <= .1) {
     return ['Track your 5K pace', `Your recorded pace was ${Math.floor(s.paceSecondsPerKm / 60)}:${String(Math.floor(s.paceSecondsPerKm % 60)).padStart(2,'0')}/km. Compare your next 5K on a similar route.`];
@@ -69,7 +79,7 @@ export function createTrainingReview(ui) {
     return `<section class="session-hero"><div class="session-intro"><div class="sport-kicker">${icon(sportIcon(a.type))}${open?'LATEST SESSION':'SESSION REVIEW'}</div>
       <h1>${esc(a.type)}</h1><p>${dateLabel(a.date,{weekday:'short',month:'short',day:'numeric'})} · ${shortTime(a.date)}</p>
       ${title?`<span class="session-benefit">${icon('activity')}${esc(title)}</span>`:''}</div>
-      <button type="button" class="effect-dial" data-session-scale="${esc(a.id)}" aria-label="Explain ${label.toLowerCase()} ${val}${scale}"><svg viewBox="0 0 112 112" aria-hidden="true"><circle class="dial-track" cx="56" cy="56" r="49"/>${finite(filled)?`<circle class="effect-fill" cx="56" cy="56" r="49" pathLength="100" stroke-dasharray="${Math.min(100,Math.max(0,filled*100))} 100"/>`:''}</svg><div><b>${val}</b><small>${scale.trim()}</small><span>${label}</span></div><i aria-hidden="true">i</i></button>
+      <button type="button" class="effect-dial" data-session-scale="${esc(a.id)}" aria-label="Explain ${label.toLowerCase()} ${val}${scale}">${ringGraphic(filled===null?null:filled*100,'#0093E7')}<div><b>${val}</b><small>${scale.trim()}</small><span>${label}</span></div><i aria-hidden="true">i</i></button>
       <div class="session-facts">${facts.map(([symbol,name,value,unit,tone])=>`<div class="fact-${tone}"><span>${icon(symbol)}${name}</span><strong>${num(value)} <small>${unit}</small></strong></div>`).join('')}</div>
       ${open?`<button class="open-session" data-workout="${esc(a.id)}">Open session review ${icon('arrow')}</button>`:''}</section>`;
   }
@@ -102,10 +112,21 @@ export function createTrainingReview(ui) {
     const count = c.matched.sampleCounts[m.key] || 0;
     const mean = c.matched.averages[m.key];
     const baseline = count >= 3 && finite(mean) ? `<div class="baseline-line">${icon('trend')}<span><b>${format(mean,m.unit)}</b> average across ${count} earlier ${esc(c.current.type.toLowerCase())} sessions within 20% of this duration.</span></div>` : '';
+    const year = dateLabel(c.current.date, {year:'numeric'});
+    const seen = new Map();
+    const choices = options.map(session => {
+      const date = dateLabel(session.date, dateLabel(session.date,{year:'numeric'}) === year
+        ? {month:'short',day:'numeric'} : {month:'short',day:'numeric',year:'numeric'});
+      const duration = finite(session.durationSec) ? ` · ${num(session.durationSec/60)}m` : '';
+      const label = `${date} · ${shortTime(session.date)}${duration}`;
+      const occurrence = (seen.get(label) || 0) + 1;
+      seen.set(label, occurrence);
+      return `<option value="${esc(session.id)}" ${session.id===previous?.id?'selected':''}>${esc(label)}${occurrence>1?` · #${occurrence}`:''}</option>`;
+    }).join('');
     const html = `<section class="review-card" style="--chart-color:${m.color}"><div class="review-kicker">${icon('activity')}WHAT CHANGED</div>
-    ${options.length?`<label class="compare-pick"><span>Compare with</span><select aria-label="Compare with earlier ${esc(c.current.type)} session" id="compare-workout">${options.map((a,i)=>`<option value="${esc(a.id)}" ${a.id===previous?.id?'selected':''}>${i===0?'Last session · ':''}${dateLabel(a.date)} · ${shortTime(a.date)} · ${num(a.durationSec/60)} min</option>`).join('')}</select></label>`:`<p class="comparison-info">First recorded ${esc(c.current.type.toLowerCase())} session.</p>`}
+    <div class="review-headline"><div class="change-number">${finite(m.delta)?signed(m.delta,m.suffix,m.suffix==='%'?0:1):format(m.value,m.unit)}</div><h2>${wording}</h2></div>
+    ${choices?`<label class="compare-pick"><span>Compare with · ${compareTitle.toLowerCase()}</span><select aria-label="Compare with earlier ${esc(c.current.type)} session" id="compare-workout">${choices}</select></label>`:`<p class="comparison-info">First recorded ${esc(c.current.type.toLowerCase())} session.</p>`}
     <div class="review-metrics" aria-label="Comparison metric">${metrics.map(v=>`<button style="--metric:${v.color}" data-review-metric="${v.key}" aria-pressed="${m.key===v.key}">${icon(v.icon)}${v.label}</button>`).join('')}</div>
-    <div class="change-number">${finite(m.delta)?signed(m.delta,m.suffix,m.suffix==='%'?0:1):format(m.value,m.unit)}</div><h2>${wording}</h2>
     ${bar(`This session · ${dateLabel(c.current.date)}`,m.value,false)}${previous?bar(`${compareTitle} · ${dateLabel(previous.date)}`,m.previous,true):''}
     ${observation?`<p class="session-observation">${icon('activity')}${esc(observation)}</p>`:''}${baseline}<details class="measure-help"><summary>How to read this</summary><p>${interpretation[m.key]} ${!c.comparableDuration&&previous?'These workouts differ in duration by over 20%. ':''}${m.key==='loadPer60'?'Higher values mean more workload in the same amount of time.':''}</p></details></section>`;
     return {html,metric:m};
