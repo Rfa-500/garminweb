@@ -22,7 +22,7 @@ export function createVitals({state,ui}) {
     const kind=['EXCELLENT','GOOD','FAIR','POOR'].includes(row.sleepScoreRating)?row.sleepScoreRating:'';
     const source=state().snapshot.mode==='demo'?'Demo':(row.sleepScoreSource||(row.sleepObservedAt?'Garmin Connect':'Garmin export'));
     return `<section class="v-score">
-      ${ring({value:night.score,label:'Sleep score',color:'#8cacc2',rating:kind})}
+      ${ring({value:night.score,label:'Sleep score',color:'#7BA1BB',rating:kind})}
       <div class="v-source">${dateCaption()} · ${source}${numeric(night.score)?' · out of 100':''}</div>
       ${contributors([
         ['moon','Time asleep',hm(night.durationMinutes),''],
@@ -44,7 +44,7 @@ export function createVitals({state,ui}) {
     });
     const insight=day.health.primaryInsight;
     return `${pageTitle('RECOVERY')}<div class="v-detail-grid"><section class="v-score">
-      ${ring({value:usingReadiness?ready:battery,label:usingReadiness?'Training readiness':'Body Battery',color:'#4ae723'})}
+      ${ring({value:usingReadiness?ready:battery,label:usingReadiness?'Training readiness':'Body Battery',color:'#16EC06'})}
       <div class="v-source">${dateCaption()} · Garmin · out of 100</div>
       ${contributors(items,'Arrows compare with your median over the previous 28 days.')}
       ${insight?summary(esc(insight.body)):''}</section>
@@ -68,7 +68,7 @@ export function createVitals({state,ui}) {
   function heartPanel(){
     const records=latestHrSamples(),latest=records.at(-1);
     const pts=records.map(p=>({value:p.bpm,time:Date.parse(p.timestamp),label:shortTime(p.timestamp),tooltip:`${shortTime(p.timestamp)} · ${num(p.bpm)} bpm`}));
-    return `<section class="v-heart"><h2>Heart rate</h2><div class="v-heart-grid"><div class="v-heart-reading">${icon('heart')}<strong>${fmt(latest?.bpm)}</strong><small>BPM</small></div><div class="v-mini-chart">${pts.length?lineChart(pts,{id:'health-pulse',color:'#179de1',timeSeries:true,area:true}):'<p class="empty-note">No samples for this day</p>'}</div></div><div class="v-source">${latest?'Recorded '+shortTime(latest.timestamp):dateCaption()}</div></section>`;
+    return `<section class="v-heart"><h2>Heart rate</h2><div class="v-heart-grid"><div class="v-heart-reading">${icon('heart')}<strong>${fmt(latest?.bpm)}</strong><small>BPM</small></div><div class="v-mini-chart">${pts.length?lineChart(pts,{id:'health-pulse',color:'#0093E7',timeSeries:true,area:true}):'<p class="empty-note">No samples for this day</p>'}</div></div><div class="v-source">${latest?'Recorded '+shortTime(latest.timestamp):dateCaption()}</div></section>`;
   }
   function stressComposition(){
     const row=state().day.day||{},entries=[['Rest','stressRestMinutes','#86b7d1'],['Low','stressLowMinutes','#2cdbad'],['Medium','stressMediumMinutes','#f2c95e'],['High','stressHighMinutes','#efa04b']];
@@ -82,7 +82,7 @@ export function createVitals({state,ui}) {
     const dot=numeric(value)?`<circle cx="${110+90*Math.cos(angle)}" cy="${110-90*Math.sin(angle)}" r="4.5" fill="white"/>`:'';
     const b=state().day.health.metrics.stress;
     return `${pageTitle('STRESS')}<div class="v-detail-grid"><section><div class="v-gauge">
-      <svg viewBox="0 0 220 132" aria-hidden="true"><defs><linearGradient id="stress-scale"><stop stop-color="#83b8e0"/><stop offset=".5" stop-color="#26e4a8"/><stop offset="1" stop-color="#ffab46"/></linearGradient></defs><path d="M20 110 A90 90 0 0 1 200 110" fill="none" stroke="#323e42" stroke-width="9"/><path d="M20 110 A90 90 0 0 1 200 110" fill="none" stroke="url(#stress-scale)" stroke-width="3"/>${dot}<text x="16" y="127">0</text><text x="182" y="127">100</text></svg>
+      <svg viewBox="0 0 220 132" aria-hidden="true"><defs><linearGradient id="stress-scale"><stop stop-color="#83b8e0"/><stop offset=".5" stop-color="#00F19F"/><stop offset="1" stop-color="#ffab46"/></linearGradient></defs><path d="M20 110 A90 90 0 0 1 200 110" fill="none" stroke="#323e42" stroke-width="9"/><path d="M20 110 A90 90 0 0 1 200 110" fill="none" stroke="url(#stress-scale)" stroke-width="3"/>${dot}<text x="16" y="127">0</text><text x="182" y="127">100</text></svg>
       <div><strong>${fmt(value)}</strong><b>Daily average stress</b></div></div><p class="v-source">${dateCaption()} · Garmin stress scale</p>${deep.stressChart()}${stressComposition()}</section>
       <section>${summary(numeric(value)&&b?.sufficient?`Your average stress was <strong>${fmt(value)}</strong>. Your median across ${b.count} earlier recorded days was <strong>${fmt(b.baseline)}</strong>.`:'Garmin records stress during periods when usable heart-rate variability is available.')}${trendCard({key:'stress',tabs:false})}</section></div>`;
   }
