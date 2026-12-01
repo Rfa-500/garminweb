@@ -10,7 +10,7 @@ const root=path.resolve('dist'),privateRoot=path.resolve('.local'),origin='http:
 const csrf=randomBytes(32).toString('hex');
 const demoOnly=process.argv.includes('--demo');
 const defaults={version:1,primary:'Build consistent fitness',targetMinutes:30,targetKind:'session-duration',workoutsPerWeek:4,sleepHours:8,weeklyDistanceKm:25,weeklyIntensityMinutes:150};
-const types={'.woff2':'font/woff2','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.svg':'image/svg+xml','.md':'text/markdown; charset=utf-8'};
+const types={'.webmanifest':'application/manifest+json','.png':'image/png','.ico':'image/x-icon','.woff2':'font/woff2','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.svg':'image/svg+xml','.md':'text/markdown; charset=utf-8'};
 let refreshJob;
 async function privateJson(name,fallback=null){try{return JSON.parse(await readFile(path.join(privateRoot,name),'utf8'));}catch{return fallback;}}
 async function atomic(name,value){await mkdir(privateRoot,{recursive:true});const tmp=path.join(privateRoot,name+'.tmp');await writeFile(tmp,JSON.stringify(value,null,2),{mode:0o600});await rename(tmp,path.join(privateRoot,name));}
